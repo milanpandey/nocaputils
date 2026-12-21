@@ -9,8 +9,13 @@ import { triggerBlobDownload } from "@/lib/download";
 
 type RecordingState = "idle" | "recording" | "paused" | "stopped";
 
+interface BrowserCaptureController {
+  setFocusBehavior(behavior: "focus-captured-surface" | "no-focus-change"): void;
+}
+
 interface ExtendedDisplayMediaOptions extends DisplayMediaStreamOptions {
   systemAudio?: "include" | "exclude";
+  controller?: BrowserCaptureController;
 }
 
 interface DocumentPiPWindow extends Window {
@@ -44,6 +49,8 @@ export default function ScreenRecorderClient() {
   const pipWindowRef = useRef<Window | null>(null);
   const pipTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const elapsedRef = useRef(0);
+  const recordingStateRef = useRef<RecordingState>("idle");
+  const syncPipDomRef = useRef<(() => void) | null>(null);
   const [pipOpen, setPipOpen] = useState(false);
 
   const pipSupported = useSyncExternalStore(
@@ -56,6 +63,10 @@ export default function ScreenRecorderClient() {
   useEffect(() => {
     elapsedRef.current = elapsed;
   }, [elapsed]);
+
+  useEffect(() => {
+    recordingStateRef.current = recordingState;
+  }, [recordingState]);
 
   const pauseRecording = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
@@ -106,6 +117,7 @@ export default function ScreenRecorderClient() {
   }, [recordingState, pauseRecording, resumeRecording, stopRecording]);
 
   const closePipWindow = useCallback(() => {
+    syncPipDomRef.current = null;
     if (pipTimerRef.current) {
       clearInterval(pipTimerRef.current);
       pipTimerRef.current = null;
@@ -144,6 +156,9 @@ export default function ScreenRecorderClient() {
   const openPipControls = useCallback(async () => {
     const pipApi = (window as DocumentPiPWindow).documentPictureInPicture;
     if (!pipApi) return;
+    if (pipWindowRef.current && !pipWindowRef.current.closed) {
+      return;
+    }
 
     try {
       const pipWin = await pipApi.requestWindow({
@@ -240,66 +255,62 @@ export default function ScreenRecorderClient() {
       `;
       doc.body.appendChild(container);
 
-      // Wire up button handlers (they call back into our React component)
-      const pauseBtn = doc.getElementById("pip-pause")!;
-      const stopBtn = doc.getElementById("pip-stop")!;
+      const pauseBtn = doc.getElementById("pip-pause");
+      const stopBtn = doc.getElementById("pip-stop");
+      const dotEl = doc.getElementById("pip-dot");
+      const statusEl = doc.getElementById("pip-status");
+      const timerEl = doc.getElementById("pip-timer");
 
-      let isPaused = false;
+      const syncPipDom = () => {
+        const state = recordingStateRef.current;
+        const waiting = state !== "recording" && state !== "paused";
+        const paused = state === "paused";
 
-      pauseBtn.addEventListener("click", () => {
-        if (!isPaused) {
-          // Pause
-          if (mediaRecorderRef.current?.state === "recording") {
-            mediaRecorderRef.current.pause();
-            setRecordingState("paused");
-            if (timerRef.current) {
-              clearInterval(timerRef.current);
-              timerRef.current = null;
-            }
-          }
-          isPaused = true;
-          pauseBtn.textContent = "▶ Resume";
-          pauseBtn.className = "btn-resume";
-          const dot = doc.getElementById("pip-dot");
-          if (dot) dot.className = "rec-dot paused";
-          const status = doc.getElementById("pip-status");
-          if (status) status.textContent = "PAUSED";
-        } else {
-          // Resume
-          if (mediaRecorderRef.current?.state === "paused") {
-            mediaRecorderRef.current.resume();
-            setRecordingState("recording");
-            timerRef.current = setInterval(() => {
-              setElapsed(prev => prev + 1);
-            }, 1000);
-          }
-          isPaused = false;
-          pauseBtn.textContent = "⏸ Pause";
-          pauseBtn.className = "btn-pause";
-          const dot = doc.getElementById("pip-dot");
-          if (dot) dot.className = "rec-dot";
-          const status = doc.getElementById("pip-status");
-          if (status) status.textContent = "REC";
+        if (timerEl) {
+          timerEl.textContent = waiting ? "--:--" : formatClockTime(elapsedRef.current);
         }
+        if (dotEl) {
+          dotEl.className = waiting || paused ? "rec-dot paused" : "rec-dot";
+        }
+        if (statusEl) {
+          statusEl.textContent = waiting ? "PICK SCREEN…" : paused ? "PAUSED" : "REC";
+        }
+        if (pauseBtn) {
+          pauseBtn.style.display = waiting ? "none" : "";
+          pauseBtn.textContent = paused ? "▶ Resume" : "⏸ Pause";
+          pauseBtn.className = paused ? "btn-resume" : "btn-pause";
+        }
+        if (stopBtn) {
+          stopBtn.style.display = waiting ? "none" : "";
+        }
+      };
+
+      syncPipDomRef.current = syncPipDom;
+
+      pauseBtn?.addEventListener("click", () => {
+        const recState = mediaRecorderRef.current?.state;
+        if (recState === "recording") {
+          pauseRecording();
+          recordingStateRef.current = "paused";
+        } else if (recState === "paused") {
+          resumeRecording();
+          recordingStateRef.current = "recording";
+        }
+        syncPipDom();
       });
 
-      stopBtn.addEventListener("click", () => {
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-          mediaRecorderRef.current.stop();
-        }
+      stopBtn?.addEventListener("click", () => {
+        stopRecording();
         closePipWindow();
       });
 
-      // Sync timer to PiP window using live elapsedRef
-      pipTimerRef.current = setInterval(() => {
-        const timerEl = doc.getElementById("pip-timer");
-        if (timerEl) {
-          timerEl.textContent = formatClockTime(elapsedRef.current);
-        }
-      }, 500);
+      // Sync immediately and poll live state/timer so main-page controls & Space key stay in sync
+      syncPipDom();
+      pipTimerRef.current = setInterval(syncPipDom, 250);
 
       // Handle PiP window being closed by the user
       pipWin.addEventListener("pagehide", () => {
+        syncPipDomRef.current = null;
         setPipOpen(false);
         pipWindowRef.current = null;
         if (pipTimerRef.current) {
@@ -307,11 +318,51 @@ export default function ScreenRecorderClient() {
           pipTimerRef.current = null;
         }
       });
-
     } catch (err) {
       console.warn("Document PiP not available:", err);
     }
-  }, [closePipWindow]);
+  }, [closePipWindow, pauseRecording, resumeRecording, stopRecording]);
+
+  // Register Automatic Picture-in-Picture (Chrome 124+) when actively recording/paused
+  useEffect(() => {
+    if (!pipSupported || typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+      return;
+    }
+    const active = recordingState === "recording" || recordingState === "paused";
+    if (!active) {
+      try {
+        navigator.mediaSession.setActionHandler(
+          "enterpictureinpicture" as MediaSessionAction,
+          null
+        );
+      } catch {
+        // Unsupported MediaSessionAction in older browsers
+      }
+      return;
+    }
+
+    try {
+      navigator.mediaSession.setActionHandler(
+        "enterpictureinpicture" as MediaSessionAction,
+        () => {
+          void openPipControls();
+        }
+      );
+    } catch {
+      // Unsupported MediaSessionAction in older browsers
+    }
+
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler(
+          "enterpictureinpicture" as MediaSessionAction,
+          null
+        );
+      } catch {
+        // Ignore
+      }
+    };
+  }, [recordingState, pipSupported, openPipControls]);
 
   const startRecording = useCallback(async () => {
     setError(null);
@@ -321,6 +372,16 @@ export default function ScreenRecorderClient() {
     setRecordedUrl(null);
 
     try {
+      const CaptureControllerCtor = (
+        window as unknown as {
+          CaptureController?: new () => BrowserCaptureController;
+        }
+      ).CaptureController;
+
+      const captureController = CaptureControllerCtor
+        ? new CaptureControllerCtor()
+        : undefined;
+
       const displayMediaOptions: ExtendedDisplayMediaOptions = {
         video: { frameRate: 30 },
         audio: includeSystemAudio
@@ -331,10 +392,32 @@ export default function ScreenRecorderClient() {
             }
           : false,
         systemAudio: includeSystemAudio ? "include" : "exclude",
+        ...(captureController ? { controller: captureController } : {}),
       };
 
-      const screenStream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions);
+      // Start getDisplayMedia FIRST synchronously (checks userActivation without consuming it),
+      // then immediately pop out floating Document PiP controls from the same click gesture.
+      const screenStreamPromise =
+        navigator.mediaDevices.getDisplayMedia(displayMediaOptions);
+
+      if (pipSupported) {
+        void openPipControls();
+      }
+
+      const screenStream = await screenStreamPromise;
       screenStreamRef.current = screenStream;
+
+      // Directly switch focus to the recorded tab or window (matching Google Meet tab-share UX)
+      if (captureController) {
+        const surface = screenStream.getVideoTracks()[0]?.getSettings?.().displaySurface;
+        if (surface === "browser" || surface === "window") {
+          try {
+            captureController.setFocusBehavior("focus-captured-surface");
+          } catch {
+            // Ignore if browser already finalized focus or surface does not support focus control
+          }
+        }
+      }
 
       // Combined tracks (start with screen video track)
       const combinedTracks: MediaStreamTrack[] = [...screenStream.getVideoTracks()];
@@ -435,8 +518,11 @@ export default function ScreenRecorderClient() {
       });
 
       recorder.start(1000); // collect data every second
+      recordingStateRef.current = "recording";
       setRecordingState("recording");
       setElapsed(0);
+      elapsedRef.current = 0;
+      syncPipDomRef.current?.();
 
       timerRef.current = setInterval(() => {
         setElapsed(prev => prev + 1);
@@ -451,7 +537,7 @@ export default function ScreenRecorderClient() {
       }
       stopAllStreams();
     }
-  }, [includeSystemAudio, includeMic, replaceUrl, revokeUrl, stopAllStreams, closePipWindow]);
+  }, [includeSystemAudio, includeMic, pipSupported, openPipControls, replaceUrl, revokeUrl, stopAllStreams, closePipWindow]);
 
   // Attach screen stream to live preview video element once mounted
   useEffect(() => {
@@ -515,8 +601,8 @@ export default function ScreenRecorderClient() {
       }
       howItWorks={[
         "Choose whether to capture system audio and/or microphone audio before starting.",
-        "Click Start Recording and pick a Browser Tab, Window, or Entire Screen in the native browser prompt.",
-        "Use Space to pause/resume and Escape to stop, or open floating PiP controls on Chrome/Edge.",
+        "Click Start Recording — Chrome/Edge automatically pops out the floating Pause/Stop window and switches focus straight to your chosen tab or window.",
+        "Control recording from the floating window (or use Space to pause/resume and Escape to stop on this tab).",
         "Preview and download your finished .webm recording directly from browser memory with zero uploads.",
       ]}
       faqs={[
@@ -657,10 +743,12 @@ export default function ScreenRecorderClient() {
                 </button>
                 {pipSupported && !pipOpen && (
                   <button
+                    type="button"
                     onClick={openPipControls}
-                    className="neo-button bg-[#222] px-6 py-3 text-sm font-black uppercase text-white"
+                    className="neo-button inline-flex items-center gap-1.5 bg-[var(--color-accent)] px-5 py-3 text-sm font-black uppercase text-[var(--color-accent-ink)]"
                   >
-                    Pop-out controls
+                    <ToolIcon name="AppWindow" size={15} />
+                    <span>Re-open floating controls</span>
                   </button>
                 )}
               </div>
@@ -738,68 +826,9 @@ export default function ScreenRecorderClient() {
           </div>
         </div>
         <p className="mt-3 text-xs text-[var(--text-soft)]">
-          Floating controls use the Document Picture-in-Picture API to stay visible across tabs. On unsupported browsers, a fixed control bar appears at the bottom of this page instead.
+          On Chrome and Edge, floating Pause/Stop controls pop out automatically via the Document Picture-in-Picture API while focus switches straight to your recorded tab.
         </p>
       </div>
-
-      {/* ── Floating Controls Bar (fallback when PiP not open) ── */}
-      {(recordingState === "recording" || recordingState === "paused") && !pipOpen && (
-        <div
-          className="fixed bottom-0 left-0 right-0 z-[9999] flex items-center justify-center gap-3 px-4 py-3"
-          style={{
-            background: "rgba(0, 0, 0, 0.92)",
-            backdropFilter: "blur(12px)",
-            borderTop: "3px solid #E63946",
-            boxShadow: "0 -4px 30px rgba(0,0,0,0.5)",
-          }}
-        >
-          <div className="mr-2 flex items-center gap-2">
-            {recordingState === "recording" && (
-              <span className="relative flex h-3 w-3" aria-hidden="true">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E63946] opacity-75"></span>
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#E63946]"></span>
-              </span>
-            )}
-            <span className="font-mono text-lg font-black tracking-wider text-white">
-              {formatClockTime(elapsed)}
-            </span>
-            <span className="hidden text-[10px] font-black uppercase tracking-widest text-white/50 sm:inline">
-              {recordingState === "recording" ? "REC" : "PAUSED"}
-            </span>
-          </div>
-
-          {recordingState === "recording" ? (
-            <button
-              onClick={pauseRecording}
-              className="flex items-center gap-1.5 border-2 border-white/20 bg-[#F77F00] px-5 py-2.5 text-xs font-black uppercase text-white transition-colors hover:bg-[#E76F51]"
-              title="Pause recording (Space)"
-            >
-              Pause
-            </button>
-          ) : (
-            <button
-              onClick={resumeRecording}
-              className="flex items-center gap-1.5 border-2 border-white/20 bg-[#2A9D8F] px-5 py-2.5 text-xs font-black uppercase text-white transition-colors hover:bg-[#238577]"
-              title="Resume recording (Space)"
-            >
-              Resume
-            </button>
-          )}
-
-          <button
-            onClick={stopRecording}
-            className="flex items-center gap-1.5 border-2 border-white/20 bg-[#E63946] px-5 py-2.5 text-xs font-black uppercase text-white transition-colors hover:bg-[#c62f3b]"
-            title="Stop recording (Escape)"
-          >
-            Stop
-          </button>
-
-          <div className="ml-2 hidden items-center gap-2 text-[9px] font-bold uppercase tracking-wider text-white/30 md:flex">
-            <span className="rounded border border-white/20 px-1.5 py-0.5">Space</span> Pause
-            <span className="ml-1 rounded border border-white/20 px-1.5 py-0.5">Esc</span> Stop
-          </div>
-        </div>
-      )}
     </ToolPageShell>
   );
 }
