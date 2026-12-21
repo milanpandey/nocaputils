@@ -6,7 +6,8 @@ const games = getToolsByCategory("games");
 export default function GamesHub() {
   return (
     <CategoryHubPage
-      title="GAMES"
+      title="Kids' Games"
+      highlightWord="Games"
       taglineLead="Free. Private. Fun."
       taglineSub="No downloads · No ads · 100% browser-based"
       sectionTitle="Play Now"
@@ -14,6 +15,7 @@ export default function GamesHub() {
       tools={games}
       actionLabel="Play Now"
       cardIdPrefix="game-card"
+      categoryKey="games"
       shapes={{ showLines: true }}
     />
   );

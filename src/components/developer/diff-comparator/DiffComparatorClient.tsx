@@ -1,9 +1,34 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import Link from "next/link";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
+
+const HOW_IT_WORKS = [
+  "Paste your original text on the left and the modified text on the right, or click Try Sample to preview a comparison.",
+  "Switch between Split View (side-by-side with inline character-level highlights) and Unified View (compact +/- diff).",
+  "Toggle Trim Whitespace or Ignore Case to filter out formatting-only noise.",
+  "Added, removed, and unchanged line counts update instantaneously inside your browser.",
+];
+
+const FAQS = [
+  {
+    question: "Is my code or text ever uploaded to a server?",
+    answer:
+      "No. Both the line-level LCS diff and the inline character-level diff run completely client-side in your browser memory.",
+  },
+  {
+    question: "How does it handle very large files?",
+    answer:
+      "Common prefix and suffix lines are trimmed first in O(n) time, and if the remaining changed region exceeds the DP matrix bound, the comparator falls back safely to a bounded diff to prevent browser stalls.",
+  },
+  {
+    question: "When are character-level highlights shown?",
+    answer:
+      "In Split View, paired removed and added lines up to 500 characters each are diffed at the character level so exact inline edits stand out.",
+  },
+];
 
 type DiffType = "equal" | "added" | "removed";
 type ViewMode = "split" | "unified";
@@ -225,6 +250,11 @@ const z = "new line";`;
 export default function DiffComparatorClient() {
   const [oldText, setOldText] = useState("");
   const [newText, setNewText] = useState("");
+
+  useHandoffFiles((files) => {
+    if (files[0]) void files[0].text().then((t) => setOldText(t));
+    if (files[1]) void files[1].text().then((t) => setNewText(t));
+  });
   const [viewMode, setViewMode] = useState<ViewMode>("split");
   const [trimWhitespace, setTrimWhitespace] = useState(false);
   const [caseInsensitive, setCaseInsensitive] = useState(false);
@@ -251,163 +281,150 @@ export default function DiffComparatorClient() {
     setNewText(SAMPLE_NEW);
   };
 
+  const toolState = hasContent ? "ready" : "idle";
+  const statusText = hasContent
+    ? `${stats.added} added · ${stats.removed} removed · ${stats.unchanged} unchanged · ${viewMode === "split" ? "Split" : "Unified"} view`
+    : "Paste original and modified text to compare";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/developer-tools" className="neo-button neo-button-theme flex items-center gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-all">
-            ← Dev Tools
-          </Link>
-          <ThemeToggle />
+    <ToolPageShell
+      toolId="diff-comparator"
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      {/* Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              viewMode === "split" ? "bg-[#3B82F6] text-white" : "bg-[var(--bg-panel-muted)]"
+            }`}
+            onClick={() => setViewMode("split")}
+            id="diff-view-split"
+          >
+            Split View
+          </button>
+          <button
+            type="button"
+            className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              viewMode === "unified" ? "bg-[#3B82F6] text-white" : "bg-[var(--bg-panel-muted)]"
+            }`}
+            onClick={() => setViewMode("unified")}
+            id="diff-view-unified"
+          >
+            Unified View
+          </button>
         </div>
-
-        <main className="flex flex-1 flex-col items-center">
-          <section className="mb-10 max-w-3xl text-center">
-            <h1 className="text-4xl font-black uppercase leading-[0.92] tracking-[-0.06em] sm:text-5xl">
-              📝 Diff{" "}
-              <span className="inline-block border-4 border-[var(--border-main)] bg-[#3B82F6] px-3 py-1 text-white shadow-[4px_4px_0_0_var(--border-main)]">
-                Comparator
-              </span>
-            </h1>
-            <p className="mt-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--text-soft)]">
-              Compare two texts with line-level and character-level difference highlighting.
-            </p>
-          </section>
-
-          {/* Input panels */}
-          <section className="mb-6 w-full max-w-5xl">
-            <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
-              <div className="flex gap-2">
-                <button
-                  className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider ${
-                    viewMode === "split" ? "bg-[#3B82F6] text-white" : "bg-[var(--bg-panel-muted)]"
-                  }`}
-                  onClick={() => setViewMode("split")}
-                  id="diff-view-split"
-                >
-                  Split View
-                </button>
-                <button
-                  className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider ${
-                    viewMode === "unified" ? "bg-[#3B82F6] text-white" : "bg-[var(--bg-panel-muted)]"
-                  }`}
-                  onClick={() => setViewMode("unified")}
-                  id="diff-view-unified"
-                >
-                  Unified View
-                </button>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider ${
-                    trimWhitespace ? "bg-[#3B82F6] text-white" : "bg-[var(--bg-panel-muted)]"
-                  }`}
-                  onClick={() => setTrimWhitespace(!trimWhitespace)}
-                  id="diff-trim-ws"
-                >
-                  Trim Whitespace
-                </button>
-                <button
-                  className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider ${
-                    caseInsensitive ? "bg-[#3B82F6] text-white" : "bg-[var(--bg-panel-muted)]"
-                  }`}
-                  onClick={() => setCaseInsensitive(!caseInsensitive)}
-                  id="diff-case-insensitive"
-                >
-                  Ignore Case
-                </button>
-                <button
-                  className="neo-button px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-[var(--bg-panel-muted)]"
-                  onClick={loadSample}
-                  id="diff-sample-btn"
-                >
-                  Try Sample
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="neo-panel p-4">
-                <label htmlFor="diff-old" className="mb-2 block text-xs font-black uppercase tracking-[0.15em]">
-                  Original
-                </label>
-                <textarea
-                  id="diff-old"
-                  className="dev-tool-textarea font-mono text-sm"
-                  rows={12}
-                  value={oldText}
-                  onChange={(e) => setOldText(e.target.value)}
-                  placeholder="Paste original text..."
-                  spellCheck={false}
-                />
-              </div>
-              <div className="neo-panel p-4">
-                <label htmlFor="diff-new" className="mb-2 block text-xs font-black uppercase tracking-[0.15em]">
-                  Modified
-                </label>
-                <textarea
-                  id="diff-new"
-                  className="dev-tool-textarea font-mono text-sm"
-                  rows={12}
-                  value={newText}
-                  onChange={(e) => setNewText(e.target.value)}
-                  placeholder="Paste modified text..."
-                  spellCheck={false}
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Stats */}
-          {hasContent && (
-            <section className="mb-6 w-full max-w-5xl">
-              <div className="neo-panel flex flex-wrap items-center justify-center gap-6 p-4">
-                <div className="flex items-center gap-2">
-                  <span className="inline-block h-3 w-3 rounded-full" style={{ background: "#54d88d" }} />
-                  <span className="text-xs font-bold uppercase tracking-wider">
-                    {stats.added} Added
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-block h-3 w-3 rounded-full" style={{ background: "#E63946" }} />
-                  <span className="text-xs font-bold uppercase tracking-wider">
-                    {stats.removed} Removed
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-block h-3 w-3 rounded-full" style={{ background: "#666" }} />
-                  <span className="text-xs font-bold uppercase tracking-wider">
-                    {stats.unchanged} Unchanged
-                  </span>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* Diff Output */}
-          {hasContent && diff.length > 0 && (
-            <section className="mb-16 w-full max-w-5xl">
-              <div className="neo-panel overflow-hidden">
-                <div className="border-b-4 border-[var(--border-main)] px-6 py-3 bg-[var(--bg-panel-muted)]">
-                  <span className="text-xs font-black uppercase tracking-[0.2em]">
-                    {viewMode === "split" ? "Side-by-Side" : "Unified"} Diff
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  {viewMode === "split" ? (
-                    <SplitDiffView diff={diff} oldText={oldText} newText={newText} />
-                  ) : (
-                    <UnifiedDiffView diff={diff} />
-                  )}
-                </div>
-              </div>
-            </section>
-          )}
-        </main>
-
-        <Footer />
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              trimWhitespace ? "bg-[#3B82F6] text-white" : "bg-[var(--bg-panel-muted)]"
+            }`}
+            onClick={() => setTrimWhitespace(!trimWhitespace)}
+            id="diff-trim-ws"
+          >
+            Trim Whitespace
+          </button>
+          <button
+            type="button"
+            className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              caseInsensitive ? "bg-[#3B82F6] text-white" : "bg-[var(--bg-panel-muted)]"
+            }`}
+            onClick={() => setCaseInsensitive(!caseInsensitive)}
+            id="diff-case-insensitive"
+          >
+            Ignore Case
+          </button>
+          <button
+            type="button"
+            className="neo-button inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-[var(--bg-panel-muted)] transition-colors"
+            onClick={loadSample}
+            id="diff-sample-btn"
+          >
+            <ToolIcon name="Sparkles" size={13} />
+            <span>Try Sample</span>
+          </button>
+        </div>
       </div>
-    </div>
+
+      {/* Input panels */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="neo-panel p-4">
+          <label htmlFor="diff-old" className="mb-2 block text-xs font-black uppercase tracking-[0.15em]">
+            Original
+          </label>
+          <textarea
+            id="diff-old"
+            className="dev-tool-textarea font-mono text-sm"
+            rows={12}
+            value={oldText}
+            onChange={(e) => setOldText(e.target.value)}
+            placeholder="Paste original text..."
+            spellCheck={false}
+          />
+        </div>
+        <div className="neo-panel p-4">
+          <label htmlFor="diff-new" className="mb-2 block text-xs font-black uppercase tracking-[0.15em]">
+            Modified
+          </label>
+          <textarea
+            id="diff-new"
+            className="dev-tool-textarea font-mono text-sm"
+            rows={12}
+            value={newText}
+            onChange={(e) => setNewText(e.target.value)}
+            placeholder="Paste modified text..."
+            spellCheck={false}
+          />
+        </div>
+      </div>
+
+      {/* Stats */}
+      {hasContent && (
+        <div className="neo-panel flex flex-wrap items-center justify-center gap-6 p-4">
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-3 w-3 rounded-full" style={{ background: "#54d88d" }} />
+            <span className="text-xs font-bold uppercase tracking-wider tabular-nums">
+              {stats.added} Added
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-3 w-3 rounded-full" style={{ background: "#E63946" }} />
+            <span className="text-xs font-bold uppercase tracking-wider tabular-nums">
+              {stats.removed} Removed
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-3 w-3 rounded-full" style={{ background: "#666" }} />
+            <span className="text-xs font-bold uppercase tracking-wider tabular-nums">
+              {stats.unchanged} Unchanged
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Diff Output */}
+      {hasContent && diff.length > 0 && (
+        <div className="neo-panel overflow-hidden">
+          <div className="border-b-4 border-[var(--border-main)] px-6 py-3 bg-[var(--bg-panel-muted)]">
+            <span className="text-xs font-black uppercase tracking-[0.2em]">
+              {viewMode === "split" ? "Side-by-Side" : "Unified"} Diff
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            {viewMode === "split" ? (
+              <SplitDiffView diff={diff} oldText={oldText} newText={newText} />
+            ) : (
+              <UnifiedDiffView diff={diff} />
+            )}
+          </div>
+        </div>
+      )}
+    </ToolPageShell>
   );
 }
 

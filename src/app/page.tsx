@@ -1,294 +1,400 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import ThemeToggle from "@/components/ThemeToggle";
+import GlobalTopBar from "@/components/GlobalTopBar";
+import Footer from "@/components/Footer";
+import HeroHeadline from "@/components/HeroHeadline";
+import UniversalDropzone from "@/components/UniversalDropzone";
+import PinnedRecentStrip from "@/components/PinnedRecentStrip";
+import ToolIcon from "@/components/ui/ToolIcon";
+import HighlightedTitle from "@/components/ui/HighlightedTitle";
+import TrustLedger from "@/components/ui/TrustLedger";
 import {
   getTripTeaLink,
   SHOW_TRIPTEA,
   getPiiShieldStoreLink,
   PII_SHIELD_CAMPAIGN_HOMEPAGE,
 } from "@/lib/constants";
-import Footer from "@/components/Footer";
-import { POPULAR_TOOLS, CATEGORIES } from "@/lib/toolRegistry";
-import HomepageSearch from "@/components/HomepageSearch";
+import {
+  CATEGORIES,
+  getToolsForCategoryHub,
+  LIVE_TOOLS,
+  POPULAR_TOOLS,
+} from "@/lib/toolRegistry";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "nocaputils — Free Privacy-First Browser Tools (No Watermark, No Sign-In)",
+  },
+  description:
+    "63 100% free, no watermark, no sign-in browser tools with zero uploads and zero servers. Screen recorder, video editor, image converter, PDF & OCR, JSON/CSV/SQL, AES-256 encryption, design studios, and games.",
+  keywords: [
+    "100% free",
+    "no watermark",
+    "no sign-in",
+    "no sign-in required",
+    "zero uploads",
+    "zero servers",
+    "100% private in-browser",
+    "free online tools",
+    "privacy-first utility tools",
+    "free screen recorder no watermark",
+    "online video editor no watermark",
+    "image converter compressor",
+    "pdf studio offline ocr",
+    "json yaml xml formatter",
+    "csv excel sql studio",
+    "aes-256 encryption vault",
+    "oklch wcag contrast checker",
+    "svg optimizer",
+    "nocaputils",
+  ],
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "nocaputils — Free Privacy-First Browser Tools (No Watermark, No Sign-In)",
+    description:
+      "63 100% free browser tools with no watermark, no sign-in, and zero uploads. Convert, edit, compress, redact, encrypt, and inspect files locally.",
+    url: "https://nocaputils.com/",
+    siteName: "nocaputils",
+    type: "website",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1024,
+        height: 689,
+        alt: "nocaputils — 100% free, no watermark, zero-upload browser toolkit",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "nocaputils — Free Privacy-First Browser Tools (No Watermark, No Sign-In)",
+    description:
+      "63 100% free browser tools with no watermark, no sign-in, and zero uploads.",
+    images: ["/og-image.jpg"],
+  },
+};
 
 export default function Home() {
+  const utilityCategories = CATEGORIES.filter((c) => c.group === "utility");
+  const playCategories = CATEGORIES.filter((c) => c.group === "play");
+
+  const homeJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://nocaputils.com/#website",
+        name: "nocaputils",
+        url: "https://nocaputils.com",
+        description:
+          "Free, 100% local in-browser toolkit for images, video, audio, PDFs, OCR, JSON/CSV data, security encryption, design, and learning games. Zero server uploads.",
+        potentialAction: {
+          "@type": "SearchAction",
+          target: "https://nocaputils.com/tools?q={search_term_string}",
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "ItemList",
+        name: "Popular local tools on nocaputils",
+        numberOfItems: POPULAR_TOOLS.length,
+        itemListElement: POPULAR_TOOLS.map((t, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          name: t.name,
+          url: `https://nocaputils.com${t.href}`,
+        })),
+      },
+    ],
+  };
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-12 flex justify-end">
-          <ThemeToggle />
-        </div>
+    <div className="subtle-pattern min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
+      />
 
-        <main className="flex flex-1 flex-col items-center">
-          {/* ── Hero ── */}
-          <section className="mb-8 max-w-4xl text-center">
-            <h1 className="text-4xl font-black uppercase leading-[0.9] tracking-[-0.06em] text-[var(--text-main)] sm:text-6xl lg:text-[5.5rem]">
-              <span className="block">Level Up Your</span>
-              <span className="my-2 inline-block rotate-[-2deg] border-4 border-[var(--border-main)] bg-[var(--accent)] px-4 py-1 text-black shadow-[6px_6px_0_0_var(--border-main)]">
-                Toolkit
-              </span>
-            </h1>
+      <GlobalTopBar />
 
-            <div className="mt-10 flex flex-col items-center gap-5">
-              <p className="text-2xl font-extrabold uppercase tracking-[-0.04em] sm:text-3xl">
-                The ultimate{" "}
-                <span className="border-2 border-[var(--border-main)] bg-[var(--accent)] px-2 py-1 text-black shadow-[4px_4px_0_0_var(--border-main)]">nocaputils</span>{" "}
-                suite.
-              </p>
-              <p className="max-w-2xl text-base font-medium leading-7 text-[var(--text-soft)] sm:text-lg">
-                {SHOW_TRIPTEA && (
-                  <>
-                    Powered by <span className="font-black text-[var(--text-main)]">TripTea</span>.{" "}
-                  </>
-                )}
-                Get professional-grade tools with{" "}
-                <span className="font-black text-[var(--text-main)]">
-                  100% private in-browser processing
-                </span>
-                . No uploads, zero servers, total control.{" "}
-                Check out the{" "}
-                <Link
-                  href="/blog"
-                  className="inline-block border-2 border-[var(--border-main)] bg-[var(--accent)] px-1.5 py-0.5 font-black text-black shadow-[3px_3px_0_0_var(--border-main)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border-main)] transition-all"
-                >
-                  Blog
-                </Link>{" "}
-                for creator tips &amp; tool updates.
-              </p>
-            </div>
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center px-4 pb-12 pt-10 md:px-8 md:pt-14">
+        {/* ── Workbench Hero (Fits cleanly inside 1280×800) ── */}
+        <section className="mb-14 flex w-full max-w-4xl flex-col items-center text-center">
+          <HeroHeadline />
+          <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--text-soft)] sm:text-lg">
+            Convert, compress, redact, encrypt, and inspect files locally in your browser. Zero uploads, no sign-in, and zero watermarks across {LIVE_TOOLS.length} tools.
+          </p>
+          <TrustLedger
+            align="center"
+            className="mt-4"
+            items={[
+              "100% Free",
+              "No Watermark",
+              "No Sign-In Required",
+              "100% Private",
+              "Zero Servers",
+            ]}
+          />
+          <div className="mt-6 w-full flex justify-center">
+            <UniversalDropzone />
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-sm font-bold">
+            <Link
+              href="/tools"
+              className="border-b-2 border-[var(--border-main)] pb-0.5 text-[var(--text-main)] hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-ink)]"
+            >
+              Browse all {LIVE_TOOLS.length} tools
+            </Link>
+            <Link
+              href="/blog"
+              className="border-b-2 border-[var(--border-main)] pb-0.5 text-[var(--text-main)] hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-ink)]"
+            >
+              Read release notes and guides
+            </Link>
+          </div>
+        </section>
 
-            <div className="mt-10 flex flex-wrap justify-center gap-4">
-              {[
-                "100% Private",
-                "100% Free",
-                "No Sign-In Required",
-                "No Watermark",
-                "Zero Servers",
-              ].map((label) => (
-                <div
-                  key={label}
-                  className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-[0.18em]"
-                >
-                  {label}
-                </div>
-              ))}
-            </div>
-          </section>
+        {/* ── User Pinned & Recent Workspace (Client Island) ── */}
+        <PinnedRecentStrip />
 
-          {/* ── Search Bar ── */}
-          <section className="mb-12 flex w-full max-w-6xl justify-center">
-            <HomepageSearch />
-          </section>
+        {/* ── Utility Categories Grid ── */}
+        <section id="categories" className="mb-16 w-full max-w-6xl">
+          <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+            <h2 className="text-3xl font-black uppercase tracking-[-0.04em] text-[var(--text-main)] sm:text-4xl">
+              Utility suites
+            </h2>
+            <p className="text-sm text-[var(--text-soft)]">
+              {utilityCategories.length} categories powered by Canvas, Web Crypto, and WebAssembly.
+            </p>
+          </div>
 
-          {SHOW_TRIPTEA && (
-            <section className="neo-panel mb-20 grid w-full max-w-6xl grid-cols-1 gap-10 bg-[var(--bg-panel)] p-8 lg:grid-cols-[1.1fr_0.9fr] lg:p-12">
-              <div className="flex flex-col justify-center">
-                <h2 className="mb-6 text-4xl font-black uppercase italic leading-none tracking-[-0.06em] sm:text-6xl">
-                  Meet{" "}
-                  <span className="inline-block border-4 border-[var(--border-main)] bg-[var(--accent)] px-3 py-1 text-black not-italic">
-                    TripTea
-                  </span>
-                </h2>
-                <p className="mb-6 max-w-xl text-2xl font-extrabold uppercase leading-[1.25] tracking-[-0.04em]">
-                  Simply describe your dream vacation in plain language, and our AI
-                  creates a complete, day-by-day itinerary tailored to your preferences.
-                </p>
-                <p className="mb-10 max-w-xl text-lg leading-8 text-[var(--text-soft)]">
-                  Whether it&apos;s a romantic getaway to Paris, an adventure trek in the
-                  Himalayas, or a family beach vacation, TripTea handles it all.
-                </p>
-                <a
-                  href={getTripTeaLink("homepage")}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="neo-button neo-button-theme inline-flex px-8 py-4 text-lg font-black uppercase tracking-[0.2em] transition-colors"
-                >
-                  Download on Google Play
-                </a>
-              </div>
-
-              <div className="flex items-center justify-center">
-                <div className="relative w-full max-w-[20rem] rotate-[4deg] border-4 border-[var(--border-main)] bg-[var(--accent)] p-4 text-black shadow-[8px_8px_0_0_var(--border-main)]">
-                  <div className="absolute -left-2 -top-2 border-2 border-[var(--border-main)] bg-white px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-black">
-                    New App
-                  </div>
-                  <div className="phone-screen overflow-hidden rounded-[1.25rem] border-4 border-[var(--border-main)] p-3">
-                    <div className="overflow-hidden rounded-[1rem] border-2 border-[var(--border-main)] bg-white">
-                      <img
-                        src="/media/app_screen.jpg"
-                        alt="TripTea app screen"
-                        className="aspect-[9/16] h-full w-full object-cover object-top"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* ── Featured App: PII Shield ── */}
-          <section className="neo-panel mb-20 grid w-full max-w-6xl grid-cols-1 gap-8 bg-[var(--bg-panel)] p-8 lg:grid-cols-[1.15fr_0.85fr] lg:p-12">
-            <div className="flex flex-col justify-center">
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                <span className="border-2 border-[var(--border-main)] bg-[var(--accent)] px-3 py-1 text-xs font-black uppercase tracking-wider text-black shadow-[2px_2px_0_0_var(--border-main)]">
-                  Featured Windows App
-                </span>
-                <span className="border-2 border-[var(--border-main)] bg-[#2A9D8F] px-3 py-1 text-xs font-black uppercase tracking-wider text-white shadow-[2px_2px_0_0_var(--border-main)]">
-                  100% Offline &middot; Zero Cloud
-                </span>
-              </div>
-              <h2 className="mb-4 text-3xl font-black uppercase leading-none tracking-[-0.05em] sm:text-5xl">
-                Meet{" "}
-                <span className="inline-block border-4 border-[var(--border-main)] bg-[var(--accent)] px-3 py-1 text-black">
-                  PII Shield
-                </span>
-              </h2>
-              <p className="mb-4 max-w-xl text-xl font-extrabold uppercase leading-snug tracking-[-0.03em] text-[var(--text-main)]">
-                Permanent document redaction &amp; LLM privacy guard for your PC.
-              </p>
-              <p className="mb-8 max-w-xl text-sm leading-relaxed text-[var(--text-soft)] sm:text-base">
-                Sanitize PDFs, Word documents, Excel spreadsheets, and scanned paperwork before uploading to ChatGPT, Claude, Copilot, Gemini, or other LLMs.
-                Runs 100% locally with GLiNER Named Entity Recognition and OCR.
-              </p>
-              <div className="flex flex-wrap items-center gap-4">
-                <Link
-                  href="/pii-shield?cid=homepage"
-                  className="neo-button neo-button-theme inline-flex items-center gap-2 px-6 py-3.5 text-sm font-black uppercase tracking-[0.15em] transition-colors"
-                >
-                  Explore PII Shield &rarr;
-                </Link>
-                <a
-                  href={getPiiShieldStoreLink(PII_SHIELD_CAMPAIGN_HOMEPAGE, false)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="neo-button inline-flex items-center gap-2 !bg-[var(--accent)] px-5 py-3.5 text-sm font-black uppercase tracking-[0.12em] !text-black border-2 border-[var(--border-main)] shadow-[3px_3px_0_0_var(--border-main)] hover:brightness-105 transition-transform hover:-translate-y-0.5"
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.902-1.799" />
-                  </svg>
-                  Get on Store
-                </a>
-                <span className="text-xs font-bold uppercase text-[var(--text-soft)]">
-                  Free Trial in Microsoft Store
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-center">
-              <Link
-                href="/pii-shield?cid=homepage"
-                className="group relative block w-full max-w-md rotate-[2deg] border-4 border-[var(--border-main)] bg-white p-3 shadow-[8px_8px_0_0_var(--border-main)] dark:bg-gray-900 transition-transform hover:rotate-0"
-              >
-                <div className="overflow-hidden border-2 border-[var(--border-main)]">
-                  <img
-                    src="/images/pii-shield/screenshot1.png"
-                    alt="PII Shield interface"
-                    className="w-full h-auto object-cover transition-transform group-hover:scale-105 duration-300"
-                  />
-                </div>
-                <div className="mt-2.5 flex items-center justify-between text-[11px] font-black uppercase text-[var(--text-main)]">
-                  <span>Native Windows Redaction</span>
-                  <span className="text-[#2A9D8F]">Tauri v2 + Local AI</span>
-                </div>
-              </Link>
-            </div>
-          </section>
-
-          {/* ── Popular Tools ── */}
-          <section id="popular" className="mb-20 w-full max-w-6xl">
-            <div className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-              <h2 className="text-4xl font-black uppercase leading-[0.92] tracking-[-0.06em] sm:text-6xl">
-                Popular
-                <br />
-                Tools
-              </h2>
-              <p className="max-w-sm text-sm font-bold uppercase leading-7 tracking-[0.18em] text-[var(--text-soft)] md:text-right">
-                The most-used tools across all categories.
-              </p>
-            </div>
-
-            <div className="compact-grid">
-              {POPULAR_TOOLS.map((tool) => {
-                const catMeta = CATEGORIES.find((c) => c.key === tool.category);
-                return (
-                  <Link
-                    key={tool.id}
-                    href={tool.href}
-                    className="compact-card"
-                    id={`popular-${tool.id}`}
-                  >
-                    <div className="compact-card-emoji">{tool.emoji}</div>
-                    <div className="compact-card-body">
-                      <div className="compact-card-header">
-                        <span className="compact-card-name">{tool.name}</span>
-                        <span
-                          className="compact-card-badge"
-                          style={{ background: catMeta?.color ?? "#ccc", color: "#000" }}
-                        >
-                          {catMeta?.label}
-                        </span>
-                      </div>
-                      <p className="compact-card-desc">{tool.description}</p>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* ── Browse by Category ── */}
-          <section id="categories" className="mb-20 w-full max-w-6xl">
-            <div className="mb-10">
-              <h2 className="text-4xl font-black uppercase leading-[0.92] tracking-[-0.06em] sm:text-5xl">
-                Browse by Category
-              </h2>
-            </div>
-
-            <div className="category-grid">
-              {CATEGORIES.map((cat) => (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {utilityCategories.map((cat) => {
+              const count = getToolsForCategoryHub(cat.key).filter((t) => t.status === "Live").length;
+              return (
                 <Link
                   key={cat.key}
                   href={cat.href}
                   className="category-card"
-                  style={{ borderLeftColor: cat.color }}
                   id={`category-${cat.key}`}
                 >
-                  <div
-                    className="absolute left-0 top-0 bottom-0 w-[6px]"
+                  <span
+                    className="absolute bottom-0 left-0 top-0 w-1.5"
                     style={{ background: cat.color }}
+                    aria-hidden="true"
                   />
-                  <span className="category-card-emoji">{cat.emoji}</span>
+                  <span className="category-card-emoji border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] text-[var(--text-main)]">
+                    <ToolIcon name={cat.icon} size={20} />
+                  </span>
                   <div className="category-card-body">
-                    <h3 className="category-card-title">{cat.label}</h3>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="category-card-title">{cat.label}</h3>
+                      <span className="text-xs font-bold tabular-nums text-[var(--text-soft)]">
+                        {count}
+                      </span>
+                    </div>
                     <p className="category-card-desc">{cat.tagline}</p>
                   </div>
-                  <span className="category-card-arrow">→</span>
                 </Link>
-              ))}
-            </div>
-          </section>
+              );
+            })}
+          </div>
+        </section>
 
-          {/* ── Explore All CTA ── */}
-          <section className="neo-panel mb-24 w-full max-w-6xl !bg-[var(--bg-panel)] px-6 py-16 text-center text-[var(--text-main)] sm:px-10 sm:py-20">
-            <h2 className="text-5xl font-black uppercase italic leading-none tracking-[-0.06em] sm:text-7xl">
-              Want More?
+        {/* ── Popular Tools (Brutal Shared-Rule Index Table) ── */}
+        <section id="popular" className="mb-16 w-full max-w-6xl">
+          <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+            <h2 className="text-3xl font-black uppercase tracking-[-0.04em] text-[var(--text-main)] sm:text-4xl">
+              Popular tools
             </h2>
-            <p className="mx-auto mt-8 max-w-2xl text-lg font-extrabold uppercase leading-8 tracking-[0.12em]">
-              Discover all {POPULAR_TOOLS.length > 0 ? "28+" : ""} tools in one place.
+            <Link
+              href="/tools"
+              className="inline-flex items-center gap-1 text-sm font-bold underline hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-ink)]"
+            >
+              <span>Full catalog</span>
+              <ToolIcon name="ArrowUpRight" size={14} />
+            </Link>
+          </div>
+
+          <div className="brutal-index">
+            {POPULAR_TOOLS.map((tool, index) => {
+              const catMeta = CATEGORIES.find((c) => c.key === tool.category);
+              return (
+                <Link
+                  key={tool.id}
+                  href={tool.href}
+                  className="brutal-index-row"
+                  id={`popular-${tool.id}`}
+                >
+                  <span className="brutal-index-num text-sm font-black tabular-nums opacity-60">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    className="flex h-9 w-9 items-center justify-center border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] text-[var(--text-main)]"
+                    style={{ borderLeftWidth: 4, borderLeftColor: catMeta?.color ?? "var(--color-accent)" }}
+                  >
+                    <ToolIcon name={tool.icon} size={16} />
+                  </span>
+                  <span className="truncate text-sm font-bold sm:text-base">
+                    {tool.name}
+                  </span>
+                  <span className="brutal-index-desc truncate text-sm text-[var(--text-soft)]">
+                    {tool.description}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-xs font-bold whitespace-nowrap">
+                    <span className="hidden sm:inline brutal-index-muted text-[var(--text-soft)]">
+                      {catMeta?.shortLabel}
+                    </span>
+                    <ToolIcon name="ArrowUpRight" size={15} />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ── Featured Desktop App: PII Shield ── */}
+        <section className="neo-panel mb-16 grid w-full max-w-6xl grid-cols-1 gap-8 p-6 md:p-10 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="flex flex-col justify-center">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="border-2 border-[var(--border-main)] bg-[var(--color-accent)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-accent-ink)]">
+                Featured Windows app
+              </span>
+              <span className="border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-main)]">
+                100% offline · Zero cloud
+              </span>
+            </div>
+            <h2 className="mb-3 text-3xl font-black uppercase leading-none tracking-[-0.04em] sm:text-5xl">
+              PII Shield
+            </h2>
+            <p className="mb-4 max-w-xl text-lg font-bold leading-snug text-[var(--text-main)]">
+              Permanent document redaction and LLM privacy guard for your PC.
             </p>
-            <div className="mt-12">
+            <p className="mb-7 max-w-xl text-sm leading-6 text-[var(--text-soft)] sm:text-base">
+              Sanitize PDFs, Word documents, Excel spreadsheets, and scanned paperwork before sharing with ChatGPT, Claude, Copilot, or Gemini. Runs locally with GLiNER Named Entity Recognition and OCR.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/tools"
-                className="neo-button neo-button-theme inline-flex px-12 py-5 text-2xl font-black uppercase tracking-[0.2em] transition-all"
+                href="/pii-shield?cid=homepage"
+                className="neo-button neo-button-theme inline-flex items-center gap-2 px-5 py-3 text-sm font-extrabold"
               >
-                Explore All Tools
+                <span>Explore PII Shield</span>
+                <ToolIcon name="ArrowUpRight" size={16} />
               </Link>
+              <a
+                href={getPiiShieldStoreLink(PII_SHIELD_CAMPAIGN_HOMEPAGE, false)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="neo-button inline-flex items-center gap-2 bg-[var(--color-accent)] px-5 py-3 text-sm font-extrabold text-[var(--color-accent-ink)]"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.902-1.799" />
+                </svg>
+                <span>Get on Microsoft Store</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center">
+            <Link
+              href="/pii-shield?cid=homepage"
+              className="block w-full max-w-md border-[3px] border-[var(--border-main)] bg-[var(--bg-panel)] p-2.5 hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-ink)]"
+            >
+              <div className="overflow-hidden border-2 border-[var(--border-main)]">
+                <img
+                  src="/images/pii-shield/screenshot1.png"
+                  alt="PII Shield Windows desktop application interface"
+                  className="h-auto w-full object-cover"
+                />
+              </div>
+              <div className="mt-2 flex items-center justify-between text-xs font-bold">
+                <span>Native Windows redaction</span>
+                <span>Tauri v2 + local AI</span>
+              </div>
+            </Link>
+          </div>
+        </section>
+
+        {/* ── Play & Explore ── */}
+        <section className="mb-16 w-full max-w-6xl">
+          <div className="mb-5">
+            <h2 className="text-2xl font-black uppercase tracking-[-0.04em] text-[var(--text-main)] sm:text-3xl">
+              Play and explore
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {playCategories.map((cat) => {
+              const count = getToolsForCategoryHub(cat.key).filter((t) => t.status === "Live").length;
+              return (
+                <Link
+                  key={cat.key}
+                  href={cat.href}
+                  className="category-card"
+                  id={`category-${cat.key}`}
+                >
+                  <span
+                    className="absolute bottom-0 left-0 top-0 w-1.5"
+                    style={{ background: cat.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="category-card-emoji border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] text-[var(--text-main)]">
+                    <ToolIcon name={cat.icon} size={20} />
+                  </span>
+                  <div className="category-card-body">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="category-card-title">{cat.label}</h3>
+                      <span className="text-xs font-bold tabular-nums text-[var(--text-soft)]">
+                        {count}
+                      </span>
+                    </div>
+                    <p className="category-card-desc">{cat.tagline}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {SHOW_TRIPTEA && (
+          <section className="neo-panel mb-16 grid w-full max-w-6xl grid-cols-1 gap-10 p-8 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="flex flex-col justify-center">
+              <h2 className="mb-4 text-4xl font-black uppercase tracking-[-0.05em]">Meet TripTea</h2>
+              <p className="mb-6 max-w-xl text-base leading-7 text-[var(--text-soft)]">
+                Describe your dream vacation in plain language and get a day-by-day itinerary.
+              </p>
+              <a
+                href={getTripTeaLink("homepage")}
+                target="_blank"
+                rel="noreferrer"
+                className="neo-button neo-button-theme inline-flex self-start px-6 py-3 text-sm font-extrabold"
+              >
+                Download on Google Play
+              </a>
             </div>
           </section>
+        )}
 
-        </main>
+        {/* ── Final Directory CTA ── */}
+        <section className="neo-panel w-full max-w-6xl px-6 py-12 text-center md:px-10">
+          <h2 className="text-3xl font-black uppercase leading-[1.18] tracking-[-0.04em] sm:text-5xl">
+            <HighlightedTitle text="Every tool runs on your device" highlight="device" />
+          </h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--text-soft)] sm:text-base">
+            Explore all {LIVE_TOOLS.length} free utilities across {CATEGORIES.length} categories with instant search and zero tracking.
+          </p>
+          <div className="mt-8">
+            <Link
+              href="/tools"
+              className="neo-button inline-flex items-center gap-2 bg-[var(--color-accent)] px-8 py-3.5 text-base font-black text-[var(--color-accent-ink)]"
+            >
+              <span>Explore all tools</span>
+              <ToolIcon name="ArrowRight" size={18} />
+            </Link>
+          </div>
+        </section>
+      </main>
 
-        <Footer />
-      </div>
+      <Footer />
     </div>
   );
 }

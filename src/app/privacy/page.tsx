@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Footer from "@/components/Footer";
+import HighlightedTitle from "@/components/ui/HighlightedTitle";
 
 export default function PrivacyPage() {
   return (
@@ -13,8 +14,8 @@ export default function PrivacyPage() {
         </Link>
         
         <div className="neo-panel p-8 md:p-12">
-          <h1 className="mb-8 text-4xl font-black uppercase tracking-tight md:text-5xl">
-            Privacy Policy
+          <h1 className="mb-8 text-4xl font-black uppercase leading-[1.18] tracking-tight md:text-5xl">
+            <HighlightedTitle text="Privacy Policy" highlight="Privacy" />
           </h1>
           
           <div className="prose prose-lg dark:prose-invert max-w-none">

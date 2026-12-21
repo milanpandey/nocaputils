@@ -1,10 +1,34 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
-import Link from "next/link";
 import cronstrue from "cronstrue";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
+
+const HOW_IT_WORKS = [
+  "Enter a standard 5-field cron expression directly, edit individual Minute/Hour/Day/Month/Weekday fields, or pick a quick preset.",
+  "Your expression is validated immediately against field ranges, steps, and range syntax with clear error messages.",
+  "Read the plain-English schedule translation powered locally by cronstrue.",
+  "Preview the next 10 upcoming execution timestamps in your local timezone and copy the expression in one click.",
+];
+
+const FAQS = [
+  {
+    question: "What cron format does this visualizer support?",
+    answer:
+      "It supports standard 5-field Unix cron expressions: Minute (0–59), Hour (0–23), Day of Month (1–31), Month (1–12), and Day of Week (0–7, where both 0 and 7 represent Sunday).",
+  },
+  {
+    question: "How are Day of Month and Day of Week combined when both are set?",
+    answer:
+      "Following standard Vixie cron semantics, when both Day of Month and Day of Week are restricted (neither is *), a schedule runs when either condition matches.",
+  },
+  {
+    question: "Which timezone are the next 10 executions shown in?",
+    answer:
+      "Timestamps are computed and formatted strictly in your browser's local timezone with zero server requests.",
+  },
+];
 
 const PRESETS: { label: string; cron: string }[] = [
   { label: "Every minute", cron: "* * * * *" },
@@ -220,153 +244,142 @@ export default function CronVisualizerClient() {
     });
   };
 
+  const toolState = !expression.trim()
+    ? "idle"
+    : validationError
+      ? "error"
+      : "ready";
+
+  const statusText = !expression.trim()
+    ? "Enter a 5-field cron expression or pick a preset"
+    : validationError
+      ? validationError
+      : `${humanReadable ?? expression} · ${nextExecutions.length} upcoming run${nextExecutions.length === 1 ? "" : "s"}`;
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/developer-tools" className="neo-button neo-button-theme flex items-center gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-all">
-            ← Dev Tools
-          </Link>
-          <ThemeToggle />
+    <ToolPageShell
+      toolId="cron-visualizer"
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      {/* Expression Input */}
+      <div className="neo-panel p-6">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <label htmlFor="cron-input" className="text-xs font-black uppercase tracking-[0.15em]">
+            Cron Expression
+          </label>
+          <button
+            type="button"
+            className="neo-button inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-[var(--bg-panel-muted)]"
+            onClick={copyExpression}
+            id="cron-copy-btn"
+          >
+            <ToolIcon name={copied ? "Check" : "Copy"} size={13} />
+            <span>{copied ? "Copied" : "Copy"}</span>
+          </button>
         </div>
+        <input
+          id="cron-input"
+          type="text"
+          className="dev-tool-input text-center text-2xl font-mono tracking-[0.3em]"
+          value={expression}
+          onChange={(e) => setExpression(e.target.value)}
+          spellCheck={false}
+          placeholder="* * * * *"
+        />
 
-        <main className="flex flex-1 flex-col items-center">
-          <section className="mb-10 max-w-3xl text-center">
-            <h1 className="text-4xl font-black uppercase leading-[0.92] tracking-[-0.06em] sm:text-5xl">
-              ⏰ Cron{" "}
-              <span className="inline-block border-4 border-[var(--border-main)] bg-[#3B82F6] px-3 py-1 text-white shadow-[4px_4px_0_0_var(--border-main)]">
-                Visualizer
-              </span>
-            </h1>
-            <p className="mt-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--text-soft)]">
-              Build and understand cron expressions with plain-English translations & next execution times.
-            </p>
-          </section>
+        {/* Human-readable */}
+        {humanReadable && !validationError && (
+          <div className="mt-4 flex items-center justify-center gap-2 rounded border-2 border-[var(--border-main)] px-4 py-3 text-center" style={{ background: "rgba(59,130,246,0.1)" }}>
+            <ToolIcon name="BookOpen" size={16} className="shrink-0 text-[#3B82F6]" />
+            <span className="text-sm font-bold">{humanReadable}</span>
+          </div>
+        )}
 
-          {/* Expression Input */}
-          <section className="mb-6 w-full max-w-4xl">
-            <div className="neo-panel p-6">
-              <div className="mb-4 flex items-center justify-between">
-                <label htmlFor="cron-input" className="text-xs font-black uppercase tracking-[0.15em]">
-                  Cron Expression
-                </label>
-                <button
-                  className="neo-button px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-[var(--bg-panel-muted)]"
-                  onClick={copyExpression}
-                  id="cron-copy-btn"
-                >
-                  {copied ? "Copied ✓" : "Copy"}
-                </button>
-              </div>
-              <input
-                id="cron-input"
-                type="text"
-                className="dev-tool-input text-center text-2xl font-mono tracking-[0.3em]"
-                value={expression}
-                onChange={(e) => setExpression(e.target.value)}
-                spellCheck={false}
-                placeholder="* * * * *"
-              />
-
-              {/* Human-readable */}
-              {humanReadable && !validationError && (
-                <div className="mt-4 rounded border-2 border-[var(--border-main)] px-4 py-3 text-center" style={{ background: "rgba(59,130,246,0.1)" }}>
-                  <span className="text-sm font-bold" style={{ color: "#3B82F6" }}>📖 </span>
-                  <span className="text-sm font-bold">{humanReadable}</span>
-                </div>
-              )}
-
-              {validationError && (
-                <div className="mt-4 rounded border-2 border-[#E63946] px-4 py-3 text-center" style={{ background: "rgba(230,57,70,0.1)" }}>
-                  <span className="text-sm font-bold text-[#E63946]">⚠️ {validationError}</span>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Field Breakdown */}
-          <section className="mb-6 w-full max-w-4xl">
-            <div className="neo-panel p-6">
-              <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">Field Breakdown</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                {FIELD_LABELS.map((label, i) => (
-                  <div key={label} className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-soft)]">{label}</label>
-                    <input
-                      type="text"
-                      className="dev-tool-input text-center font-mono text-sm"
-                      value={fields[i] ?? "*"}
-                      onChange={(e) => updateField(i, e.target.value)}
-                      placeholder="*"
-                    />
-                    <span className="text-[9px] font-bold text-[var(--text-soft)] text-center">{FIELD_RANGES[i]}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Quick Presets */}
-          <section className="mb-6 w-full max-w-4xl">
-            <div className="neo-panel p-6">
-              <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">Quick Presets</h2>
-              <div className="flex flex-wrap gap-2">
-                {PRESETS.map((preset) => (
-                  <button
-                    key={preset.cron}
-                    className={`neo-button px-3 py-2 text-[10px] font-bold uppercase tracking-wider transition-all ${
-                      expression === preset.cron
-                        ? "bg-[#3B82F6] text-white"
-                        : "bg-[var(--bg-panel-muted)]"
-                    }`}
-                    onClick={() => setExpression(preset.cron)}
-                    id={`cron-preset-${preset.cron.replace(/\s+/g, "-").replace(/\*/g, "star")}`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Next Executions */}
-          {nextExecutions.length > 0 && (
-            <section className="mb-16 w-full max-w-4xl">
-              <div className="neo-panel p-6">
-                <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">
-                  Next 10 Executions
-                </h2>
-                <div className="flex flex-col gap-1">
-                  {nextExecutions.map((date, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center gap-3 rounded px-3 py-2 text-sm"
-                      style={{ background: i % 2 === 0 ? "rgba(59,130,246,0.05)" : "transparent" }}
-                    >
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-main)] bg-[#3B82F6] text-[10px] font-black text-white">
-                        {i + 1}
-                      </span>
-                      <span className="font-mono text-sm">
-                        {date.toLocaleString(undefined, {
-                          weekday: "short",
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
-        </main>
-
-        <Footer />
+        {validationError && (
+          <div className="mt-4 flex items-center justify-center gap-2 rounded border-2 border-[#E63946] px-4 py-3 text-center" style={{ background: "rgba(230,57,70,0.1)" }}>
+            <ToolIcon name="X" size={16} className="shrink-0 text-[#E63946]" />
+            <span className="text-sm font-bold text-[#E63946]">{validationError}</span>
+          </div>
+        )}
       </div>
-    </div>
+
+      {/* Field Breakdown */}
+      <div className="neo-panel p-6">
+        <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">Field Breakdown</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {FIELD_LABELS.map((label, i) => (
+            <div key={label} className="flex flex-col gap-1">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-soft)]">{label}</label>
+              <input
+                type="text"
+                className="dev-tool-input text-center font-mono text-sm"
+                value={fields[i] ?? "*"}
+                onChange={(e) => updateField(i, e.target.value)}
+                placeholder="*"
+              />
+              <span className="text-[9px] font-bold text-[var(--text-soft)] text-center">{FIELD_RANGES[i]}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Quick Presets */}
+      <div className="neo-panel p-6">
+        <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">Quick Presets</h2>
+        <div className="flex flex-wrap gap-2">
+          {PRESETS.map((preset) => (
+            <button
+              key={preset.cron}
+              type="button"
+              className={`neo-button px-3 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                expression === preset.cron
+                  ? "bg-[#3B82F6] text-white"
+                  : "bg-[var(--bg-panel-muted)]"
+              }`}
+              onClick={() => setExpression(preset.cron)}
+              id={`cron-preset-${preset.cron.replace(/\s+/g, "-").replace(/\*/g, "star")}`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Next Executions */}
+      {nextExecutions.length > 0 && (
+        <div className="neo-panel p-6">
+          <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">
+            Next 10 Executions
+          </h2>
+          <div className="flex flex-col gap-1">
+            {nextExecutions.map((date, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-3 rounded px-3 py-2 text-sm"
+                style={{ background: i % 2 === 0 ? "rgba(59,130,246,0.05)" : "transparent" }}
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-main)] bg-[#3B82F6] text-[10px] font-black text-white tabular-nums">
+                  {i + 1}
+                </span>
+                <span className="font-mono text-sm">
+                  {date.toLocaleString(undefined, {
+                    weekday: "short",
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: true,
+                  })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </ToolPageShell>
   );
 }

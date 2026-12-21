@@ -1,14 +1,39 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import Link from "next/link";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
 import { parseReceiptFile, evaluateQAFlags, type ReceiptItem } from "@/lib/workplace/receiptParser";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { CURRENCY_MAP, TOP_CURRENCY_CODES } from "@/lib/workplace/currencyMap";
 import { jsPDF } from "jspdf";
 import * as XLSX from "xlsx";
+
+const HOW_IT_WORKS = [
+  "Enter your optional Project Code and Department Code to stamp onto the compiled report header.",
+  "Drop or select up to 10 receipt photos (JPG, PNG, or WEBP). Local Tesseract OCR scans and enhances each image in your browser.",
+  "Verify extracted merchant names, dates, amounts, and currencies. Duplicate receipts, future dates, and policy warnings update live.",
+  "Export a printable multi-page PDF ledger (with enhanced receipt attachments) or a structured Excel (.xlsx) summary workbook.",
+];
+
+const FAQS = [
+  {
+    question: "Are my receipts or expense figures uploaded to a server?",
+    answer:
+      "No. OCR scanning, image enhancement, currency conversion estimates, PDF generation, and Excel export all run locally inside browser memory.",
+  },
+  {
+    question: "How are mixed currencies handled in the grand total?",
+    answer:
+      "The tool detects the dominant currency across your batch (defaulting to AED if none is detected) and converts other entries into that currency using built-in reference rates for an estimated grand total.",
+  },
+  {
+    question: "What do the red and yellow QA highlights mean?",
+    answer:
+      "Red flags mark high-priority policy checks such as duplicate entries, future dates, or flagged keywords. Yellow flags highlight items like zero amounts, alcohol keywords, or receipts older than 60 days.",
+  },
+];
 
 export default function FileBillsClient() {
   const [receipts, setReceipts] = useState<ReceiptItem[]>([]);
@@ -114,6 +139,10 @@ export default function FileBillsClient() {
       setIsProcessing(false);
     }
   }, [receipts.length, createUrl]);
+
+  useHandoffFiles((files) => {
+    void handleFilesUpload(files);
+  });
 
   // Live Re-evaluation of Policy QA Flags on User Edits
   const updateReceipt = <K extends keyof ReceiptItem>(id: string, field: K, value: ReceiptItem[K]) => {
@@ -302,31 +331,35 @@ export default function FileBillsClient() {
 
   const remainingCurrencies = Object.keys(CURRENCY_MAP).filter(c => !TOP_CURRENCY_CODES.includes(c));
 
+  const toolState = error
+    ? "error"
+    : isProcessing
+    ? "processing"
+    : receipts.length > 0
+    ? "ready"
+    : "idle";
+
+  const statusText = error
+    ? error
+    : isProcessing
+    ? statusMsg || "Scanning receipts..."
+    : receipts.length > 0
+    ? `${receipts.length}/10 receipts · Total (${dominantBatchCurrency}): ${dominantSymbol} ${totalAmount.toFixed(2)} · Window: ${startDate} to ${endDate}`
+    : "Ready for input — upload up to 10 receipt photos";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/workplaceutilities" className="bauhaus-back-link">
-            <span aria-hidden="true">←</span> Workplace Utilities
-          </Link>
-          <ThemeToggle />
-        </div>
-
-        <main className="flex flex-1 flex-col items-center">
-          <div className="mb-10 text-center max-w-3xl">
-            <div className="inline-block border-4 border-black bg-[#2A9D8F] px-4 py-1 text-white text-sm font-black uppercase shadow-[4px_4px_0_0_#000] mb-4">
-              Receipt Organizer &amp; Compliance QA
-            </div>
-            <h1 className="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-none text-[var(--text-main)] mb-4">
-              File Bills
-            </h1>
-            <p className="text-lg font-bold text-[var(--text-soft)]">
-              Upload up to 10 receipts. Auto-scan, enhance, order by date, run corporate policy QA checks, and export printable PDF + Excel ledger.
-            </p>
-          </div>
-
+    <ToolPageShell
+      toolId="file-bills"
+      title="File Bills"
+      subtitle="Upload up to 10 receipts. Auto-scan, enhance, order by date, run corporate policy QA checks, and export a printable PDF plus Excel ledger."
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      <div className="flex w-full flex-col items-center">
           {/* Upload Drop Zone & Corporate Header Inputs */}
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-8 sm:p-10 mb-10">
+          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-8 sm:p-10 mb-8">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
               <div>
                 <label className="text-xs font-black uppercase text-[var(--text-main)] block mb-1">
@@ -373,7 +406,9 @@ export default function FileBillsClient() {
                 }}
                 className="hidden"
               />
-              <span className="text-5xl mb-3">🧾</span>
+              <span className="mb-3 text-[var(--text-main)]" aria-hidden="true">
+                <ToolIcon name="Receipt" size={42} />
+              </span>
               <h2 className="text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1">
                 Upload Receipts (Up to 10 Images)
               </h2>
@@ -386,21 +421,23 @@ export default function FileBillsClient() {
             </div>
 
             {isProcessing && (
-              <div className="mt-4 border-4 border-black bg-[var(--bg-page)] p-4 text-center font-black uppercase text-sm">
-                ⏳ {statusMsg}
+              <div className="mt-4 border-4 border-black bg-[var(--bg-page)] p-4 text-center font-black uppercase text-sm flex items-center justify-center gap-2">
+                <ToolIcon name="Clock" size={16} />
+                <span>{statusMsg}</span>
               </div>
             )}
 
             {error && (
-              <div className="mt-4 border-4 border-black bg-[#E63946] text-white p-4 font-bold text-sm">
-                ⚠️ {error}
+              <div className="mt-4 border-4 border-black bg-[#E63946] text-white p-4 font-bold text-sm flex items-center gap-2">
+                <ToolIcon name="X" size={16} />
+                <span>{error}</span>
               </div>
             )}
           </div>
 
           {/* Verification & Edit Ledger */}
           {receipts.length > 0 && (
-            <div className="w-full max-w-5xl neo-panel bg-[var(--bg-panel)] p-6 sm:p-8 mb-12">
+            <div className="w-full max-w-5xl neo-panel bg-[var(--bg-panel)] p-6 sm:p-8 mb-4">
               {/* Executive Summary Bar */}
               <div className="border-4 border-black bg-[var(--bg-page)] p-6 mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
@@ -443,13 +480,15 @@ export default function FileBillsClient() {
                     onClick={downloadPrintablePdf}
                     className="neo-button bg-[#E63946] text-white font-black uppercase px-6 py-3 text-sm flex items-center gap-2"
                   >
-                    <span>📄 Download Printable PDF</span>
+                    <ToolIcon name="FileText" size={16} />
+                    <span>Download Printable PDF</span>
                   </button>
                   <button
                     onClick={downloadExcelLedger}
                     className="neo-button bg-[#2A9D8F] text-white font-black uppercase px-6 py-3 text-sm flex items-center gap-2"
                   >
-                    <span>📊 Download Excel Ledger (.xlsx)</span>
+                    <ToolIcon name="FileSpreadsheet" size={16} />
+                    <span>Download Excel Ledger (.xlsx)</span>
                   </button>
                 </div>
               </div>
@@ -461,9 +500,9 @@ export default function FileBillsClient() {
                   const isYellow = !isRed && (r.qaFlags.isAlcohol || r.qaFlags.isZeroAmount || r.qaFlags.isOver60Days);
 
                   const cardBorderColor = isRed
-                    ? "border-[#E63946] bg-[#FFF0F0]"
+                    ? "border-[#E63946] bg-[#FFF0F0] dark:bg-red-950/40"
                     : isYellow
-                    ? "border-[#F4D35E] bg-[#FFFDF0]"
+                    ? "border-[#F4D35E] bg-[#FFFDF0] dark:bg-amber-950/40"
                     : "border-[var(--border-main)] bg-[var(--bg-page)]";
 
                   return (
@@ -486,8 +525,9 @@ export default function FileBillsClient() {
                           <span className="absolute top-1 left-1 bg-black text-white px-1.5 py-0.5 text-[10px] font-black">
                             #{r.itemNo}
                           </span>
-                          <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1 py-0.5 font-bold group-hover:scale-110 transition-transform">
-                            🔍 Zoom
+                          <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1 py-0.5 font-bold group-hover:scale-110 transition-transform inline-flex items-center gap-1">
+                            <ToolIcon name="Search" size={10} />
+                            <span>Zoom</span>
                           </span>
                         </div>
                       </div>
@@ -497,7 +537,7 @@ export default function FileBillsClient() {
                         {/* Policy QA Warnings Banner */}
                         {r.qaFlags.messages.length > 0 && (
                           <div className={`p-2.5 border-2 border-black font-black text-xs uppercase flex flex-col gap-1 ${isRed ? "bg-[#E63946] text-white" : "bg-[#F4D35E] text-black"}`}>
-                            <span className="underline">⚠️ POLICY QA WARNINGS:</span>
+                            <span className="underline">POLICY QA WARNINGS:</span>
                             {r.qaFlags.messages.map((m, idx) => (
                               <div key={idx} className="flex items-center gap-1">
                                 <span className="px-1.5 py-0.5 bg-black text-white text-[10px]">
@@ -611,9 +651,10 @@ export default function FileBillsClient() {
                   </div>
                   <button
                     onClick={() => setPreviewItem(null)}
-                    className="neo-button bg-[#E63946] text-white font-black text-sm px-4 py-2 uppercase"
+                    className="neo-button bg-[#E63946] text-white font-black text-sm px-4 py-2 uppercase inline-flex items-center gap-1.5"
                   >
-                    ✕ Close
+                    <ToolIcon name="X" size={14} />
+                    <span>Close</span>
                   </button>
                 </div>
 
@@ -627,20 +668,13 @@ export default function FileBillsClient() {
 
                 {previewItem.qaFlags.messages.length > 0 && (
                   <div className="p-3 border-2 border-black bg-[#F4D35E] text-black font-bold text-xs uppercase">
-                    <strong>⚠️ QA Warning Flags:</strong> {previewItem.qaFlags.messages.join(" | ")}
+                    <strong>QA Warning Flags:</strong> {previewItem.qaFlags.messages.join(" | ")}
                   </div>
                 )}
               </div>
             </div>
           )}
-
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel-muted)] p-6 text-center text-xs font-bold uppercase tracking-wider text-[var(--text-soft)] mb-12">
-            🔒 <strong>100% Private Processing:</strong> Receipts and compliance checks run locally in your browser memory. Zero server uploads.
-          </div>
-        </main>
-
-        <Footer />
       </div>
-    </div>
+    </ToolPageShell>
   );
 }

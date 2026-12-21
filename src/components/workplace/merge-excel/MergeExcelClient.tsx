@@ -1,13 +1,38 @@
 "use client";
 
 import { useState, useCallback, useRef, useMemo } from "react";
-import Link from "next/link";
 import { useWebMCP } from "@/hooks/useWebMCP";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { formatFileSize } from "@/lib/formatters";
 import { triggerBlobDownload } from "@/lib/download";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
 import * as XLSX from "xlsx";
+
+const HOW_IT_WORKS = [
+  "Drop or select up to 5 Excel (.xlsx, .xls) or CSV (.csv) files to inspect their worksheet tabs and combined size.",
+  "Use the Up and Down controls to arrange the exact serial order in which workbook tabs should appear.",
+  "Choose your export format: modern .XLSX, legacy .XLS, or single-sheet .CSV.",
+  "Click Download Merged Excel to generate the consolidated workbook directly in browser memory via SheetJS.",
+];
+
+const FAQS = [
+  {
+    question: "Are my spreadsheets uploaded to a server?",
+    answer:
+      "No. Sheet parsing, tab deduplication, and workbook export execute locally in your browser using SheetJS (xlsx). Zero bytes leave your device.",
+  },
+  {
+    question: "What happens if two files share the same worksheet tab name?",
+    answer:
+      "Each tab is prefixed with its source filename and truncated to Excel's 31-character tab limit. Any remaining collisions receive a numeric suffix automatically so no data is overwritten.",
+  },
+  {
+    question: "Why does CSV export only include the first sheet?",
+    answer:
+      "The CSV format supports only a single flat table without tabs. Choose .XLSX or .XLS to preserve all worksheet tabs in one workbook.",
+  },
+];
 
 export interface ExcelFileItem {
   id: string;
@@ -165,6 +190,10 @@ export default function MergeExcelClient() {
     }
   }, [excelItems, outputFormat, totalSheets]);
 
+  useHandoffFiles((files) => {
+    void handleFilesUpload(files);
+  });
+
   // ── WebMCP Tool Registration ──────────────────────────────────────────────
   useWebMCP(useMemo(() => [
     {
@@ -230,30 +259,34 @@ export default function MergeExcelClient() {
     },
   ], [excelItems.length, totalSheets, outputFormat, isProcessing, mergeWorkbooks, handleFilesUpload]));
 
+  const toolState = error
+    ? "error"
+    : isProcessing
+    ? "processing"
+    : excelItems.length > 0
+    ? "ready"
+    : "idle";
+
+  const statusText = error
+    ? error
+    : isProcessing
+    ? statusMsg || "Processing spreadsheets..."
+    : excelItems.length > 0
+    ? `${excelItems.length}/5 files queued · ${totalSheets} total tab${totalSheets !== 1 ? "s" : ""} · ${formatFileSize(totalSizeBytes)} · Export: .${outputFormat}`
+    : "Ready for input — up to 5 .xlsx, .xls, or .csv files";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/workplaceutilities" className="bauhaus-back-link" aria-label="Return to Workplace Utilities Hub">
-            <span aria-hidden="true">←</span> Workplace Utilities
-          </Link>
-          <ThemeToggle />
-        </div>
-
-        <main className="flex flex-1 flex-col items-center" id="main-content">
-          <div className="mb-10 text-center max-w-3xl">
-            <div className="inline-block border-4 border-black bg-[#9C27B0] px-4 py-1 text-white text-sm font-black uppercase shadow-[4px_4px_0_0_#000] mb-4">
-              Enterprise Excel Workbook Merger
-            </div>
-            <h1 className="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-none text-[var(--text-main)] mb-4">
-              Merge Excel
-            </h1>
-            <p className="text-lg font-bold text-[var(--text-soft)]">
-              Combine up to 5 Excel &amp; CSV workbooks into a single multi-tab master workbook. Preserves all sheet tabs in your exact serial order.
-            </p>
-          </div>
-
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-8 sm:p-10 mb-8">
+    <ToolPageShell
+      toolId="merge-excel"
+      title="Merge Excel"
+      subtitle="Combine up to 5 Excel and CSV workbooks into a single multi-tab master workbook locally, preserving all sheet tabs in your exact order."
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      <div className="flex w-full flex-col items-center">
+          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-8 sm:p-10 mb-6">
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -279,7 +312,9 @@ export default function MergeExcelClient() {
                 id="merge-excel-input"
                 aria-label="Select Excel or CSV files"
               />
-              <span className="text-5xl mb-3" aria-hidden="true">📊</span>
+              <span className="mb-3 text-[var(--text-main)]" aria-hidden="true">
+                <ToolIcon name="FileSpreadsheet" size={42} />
+              </span>
               <h2 className="text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1">
                 Upload Excel / CSV Files to Merge (Up to 5)
               </h2>
@@ -292,20 +327,22 @@ export default function MergeExcelClient() {
             </div>
 
             {isProcessing && (
-              <div className="mt-4 border-4 border-black bg-[var(--bg-page)] p-4 text-center font-black uppercase text-sm" role="status">
-                ⏳ {statusMsg}
+              <div className="mt-4 border-4 border-black bg-[var(--bg-page)] p-4 text-center font-black uppercase text-sm flex items-center justify-center gap-2" role="status">
+                <ToolIcon name="Clock" size={16} />
+                <span>{statusMsg}</span>
               </div>
             )}
 
             {error && (
-              <div className="mt-4 border-4 border-black bg-[#E63946] text-white p-4 font-bold text-sm" role="alert">
-                ⚠️ {error}
+              <div className="mt-4 border-4 border-black bg-[#E63946] text-white p-4 font-bold text-sm flex items-center gap-2" role="alert">
+                <ToolIcon name="X" size={16} />
+                <span>{error}</span>
               </div>
             )}
           </div>
 
           {excelItems.length > 0 && (
-            <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-6 sm:p-8 mb-12">
+            <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-6 sm:p-8 mb-4">
               <div className="border-4 border-black bg-[var(--bg-page)] p-6 mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                   <h3 className="text-xl font-black uppercase text-[var(--text-main)]">
@@ -334,7 +371,8 @@ export default function MergeExcelClient() {
                     aria-label="Download merged Excel workbook"
                     className="neo-button bg-[#9C27B0] text-white font-black uppercase px-6 py-3 text-sm flex items-center gap-2 whitespace-nowrap"
                   >
-                    <span>📊 Download Merged Excel</span>
+                    <ToolIcon name="Download" size={16} />
+                    <span>Download Merged Excel</span>
                   </button>
                 </div>
               </div>
@@ -371,8 +409,8 @@ export default function MergeExcelClient() {
                         </button>
                       </div>
 
-                      <div className="w-12 h-12 border-2 border-black bg-[#9C27B0] text-white flex items-center justify-center shrink-0 font-black text-xl" aria-hidden="true">
-                        📊
+                      <div className="w-12 h-12 border-2 border-black bg-[#9C27B0] text-white flex items-center justify-center shrink-0" aria-hidden="true">
+                        <ToolIcon name="Table2" size={22} />
                       </div>
 
                       <div>
@@ -402,14 +440,7 @@ export default function MergeExcelClient() {
               </div>
             </div>
           )}
-
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel-muted)] p-6 text-center text-xs font-bold uppercase tracking-wider text-[var(--text-soft)] mb-12">
-            🔒 <strong>Enterprise Security &amp; Privacy:</strong> Excel workbook tab merging executes locally inside browser memory. Zero server uploads.
-          </div>
-        </main>
-
-        <Footer />
       </div>
-    </div>
+    </ToolPageShell>
   );
 }

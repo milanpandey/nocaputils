@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import JSZip from "jszip";
 import TripTeaBanner from "@/components/TripTeaBanner";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { formatTimeMillis } from "@/lib/formatters";
 import { triggerBlobDownload } from "@/lib/download";
 
@@ -28,7 +29,8 @@ export default function ExtractorPanel() {
   const { replaceUrl, revokeUrl } = useTrackedObjectUrls();
 
   const handleFile = (file: File) => {
-    if (file.type.startsWith("video/")) {
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (file.type.startsWith("video/") || ["mp4", "webm", "mov", "mkv", "avi", "m4v"].includes(ext)) {
       setVideoFile(file);
       const url = replaceUrl("source", URL.createObjectURL(file));
       setVideoSrc(url);
@@ -36,6 +38,10 @@ export default function ExtractorPanel() {
       alert("Please upload a valid video file.");
     }
   };
+
+  useHandoffFiles((files) => {
+    if (files[0]) handleFile(files[0]);
+  });
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();

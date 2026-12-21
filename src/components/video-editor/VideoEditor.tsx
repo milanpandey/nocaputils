@@ -22,7 +22,8 @@ import {
   type UndoableState,
 } from "./useUndoHistory";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
-import { formatTimeTenths } from "@/lib/formatters";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
+import { formatTimeHundredths, formatTimeTenths } from "@/lib/formatters";
 import { triggerBlobDownload } from "@/lib/download";
 
 const MIN_CLIP_DURATION = 0.1;
@@ -403,7 +404,7 @@ export default function VideoEditor() {
 
   /* ---- media sync ---- */
   const syncMedia = useCallback(
-    (t: number, tolerance = 0.12) => {
+    (t: number, tolerance = 0.005) => {
       seekMediaToTimelineTime(
         previewRef.current?.getElement() ?? null,
         videoSegments,
@@ -435,7 +436,7 @@ export default function VideoEditor() {
         playClockStart.current = performance.now();
         playTimelineStart.current = clamped;
       }
-      syncMedia(clamped, isPlaying ? 0.15 : 0.04);
+      syncMedia(clamped, isPlaying ? 0.15 : 0.005);
     },
     [isPlaying, syncMedia, totalDuration],
   );
@@ -481,14 +482,22 @@ export default function VideoEditor() {
   );
 
   const handleFiles = useCallback(
-    (files: FileList | null) => {
+    (files: FileList | File[] | null) => {
       if (!files?.length) return;
       const f = files[0];
-      if (f.type.startsWith("video/")) handleVideoFile(f);
-      else if (f.type.startsWith("audio/")) void handleAudioFile(f);
+      const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
+      if (f.type.startsWith("video/") || ["mp4", "webm", "mov", "mkv", "avi", "m4v"].includes(ext)) {
+        handleVideoFile(f);
+      } else if (f.type.startsWith("audio/") || ["mp3", "wav", "ogg", "m4a", "flac", "aac"].includes(ext)) {
+        void handleAudioFile(f);
+      }
     },
     [handleAudioFile, handleVideoFile],
   );
+
+  useHandoffFiles((files) => {
+    handleFiles(files);
+  });
 
   const togglePlayback = useCallback(() => {
     if (!videoSrc && !audioSrc) return;
@@ -811,7 +820,7 @@ export default function VideoEditor() {
     if (!isPlaying) return;
 
     const cTime = playTimelineStart.current;
-    syncMedia(cTime, 0.04);
+    syncMedia(cTime, 0.005);
 
     const vid = previewRef.current?.getElement();
     if (vid && getClipAtTime(videoSegRef.current, cTime)) void vid.play().catch(() => {});
@@ -832,7 +841,7 @@ export default function VideoEditor() {
           playClockStart.current = now;
           playTimelineStart.current = 0;
           next = 0;
-          syncMedia(0, 0.04);
+          syncMedia(0, 0.005);
         } else {
           currentTimeRef.current = dur;
           setCurrentTime(dur);
@@ -909,7 +918,7 @@ export default function VideoEditor() {
   useEffect(() => {
     if (isPlaying) return;
     currentTimeRef.current = currentTime;
-    syncMedia(currentTime, 0.04);
+    syncMedia(currentTime, 0.005);
   }, [currentTime, isPlaying, syncMedia]);
 
   /* ---- side effects ---- */
@@ -1123,10 +1132,10 @@ export default function VideoEditor() {
       selectedClip && selection
         ? {
             track: selection.track,
-            timelineStart: formatTimeTenths(selectedClip.timelineStart),
-            timelineEnd: formatTimeTenths(selectedClip.timelineEnd),
-            sourceStart: formatTimeTenths(selectedClip.sourceStart),
-            sourceEnd: formatTimeTenths(selectedClip.sourceEnd),
+            timelineStart: formatTimeHundredths(selectedClip.timelineStart),
+            timelineEnd: formatTimeHundredths(selectedClip.timelineEnd),
+            sourceStart: formatTimeHundredths(selectedClip.sourceStart),
+            sourceEnd: formatTimeHundredths(selectedClip.sourceEnd),
           }
         : null,
     [selectedClip, selection],
@@ -1431,7 +1440,7 @@ export default function VideoEditor() {
               {/* Right: Timecode & Snapshot */}
               <div className="flex items-center gap-2">
                 <span className="border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] px-2.5 py-1 font-mono text-xs font-black text-[var(--text-main)]">
-                  {formatTimeTenths(currentTime)} / {formatTimeTenths(totalDuration)}
+                  {formatTimeHundredths(currentTime)} / {formatTimeHundredths(totalDuration)}
                 </span>
                 <button
                   type="button"

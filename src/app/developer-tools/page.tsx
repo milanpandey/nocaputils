@@ -1,36 +1,47 @@
 import type { Metadata } from "next";
 import CategoryHubPage from "@/components/CategoryHubPage";
-import { getToolsByCategory } from "@/lib/toolRegistry";
+import { getToolsForCategoryHub } from "@/lib/toolRegistry";
 
 export const metadata: Metadata = {
-  title: "Free Developer & Privacy Tools — JWT, Cron, Regex, Diff, Hash | NoCapUtils",
+  title: "Free Developer & Data Tools — JSON, CSV, SQL, JWT, cURL, Hex",
   description:
-    "Private, in-browser developer utilities: JWT decoder, cron expression visualizer, regex tester, text diff comparator, and hash/Base64 studio. Zero server uploads, 100% client-side.",
+    "Private, in-browser developer utilities: JSON/YAML/XML Studio, CSV/Excel/SQL profiler, JWT decode/verify/sign, cURL converter, CIDR subnet, hex inspector, cron, regex, diff, and Web Crypto hashes.",
+  keywords: [
+    "100% free",
+    "no watermark",
+    "no sign-in",
+    "no upload",
+    "free developer tools",
+    "json formatter validator",
+    "csv excel sql converter",
+    "jwt decoder verifier",
+    "hash generator base64 encoder",
+    "curl converter",
+    "cidr subnet calculator",
+    "online hex viewer",
+    "regex tester",
+    "cron visualizer",
+    "text diff comparator",
+    "nocaputils",
+  ],
+  alternates: { canonical: "/developer-tools" },
 };
 
-const tools = getToolsByCategory("developer");
+const tools = getToolsForCategoryHub("developer");
 
 export default function DeveloperToolsHub() {
   return (
     <CategoryHubPage
-      title="DEVELOPER TOOLS"
-      titleFontSize="clamp(2.5rem, 8vw, 5.5rem)"
-      taglineLead="Private. Zero-Upload. Client-Side."
-      taglineSub="Decode tokens, build cron jobs, test regex, diff text & hash data — all in your browser"
-      sectionTitle="Developer & Privacy Utilities"
-      sectionDotColor="#3B82F6"
+      title="Developer & Data"
+      highlightWord="Developer"
+      taglineLead="Zero-upload utilities for tokens, schemas, datasets, networking, and code."
+      taglineSub="Inspect confidential JSON, CSV, JWTs, binaries, and cURL commands entirely offline."
+      sectionTitle="Developer & Data Utilities"
+      sectionDotColor="var(--cat-developer)"
       tools={tools}
-      actionLabel="Open Tool"
+      actionLabel="Open tool"
       cardIdPrefix="dev-card"
-      useToolColorForAction
-      centerHero
-      shapes={{
-        rectColor: "#3B82F6",
-        circleColor: "#2563EB",
-        triColor: "#BFDBFE",
-        showLines: false,
-        rectFirst: true,
-      }}
+      categoryKey="developer"
     />
   );
 }

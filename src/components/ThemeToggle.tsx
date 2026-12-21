@@ -1,53 +1,58 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import ToolIcon from "@/components/ui/ToolIcon";
 
-const emptySubscribe = () => () => {};
+const listeners = new Set<() => void>();
 
-function getInitialDarkMode(): boolean {
+function readDarkMode(): boolean {
   if (typeof window === "undefined") return false;
-  const savedTheme = window.localStorage.getItem("theme");
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return savedTheme ? savedTheme === "dark" : prefersDark;
+  const saved = window.localStorage.getItem("theme");
+  if (saved === "dark") return true;
+  if (saved === "light") return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === "theme" || e.key === null) listener();
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", onStorage);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("storage", onStorage);
+    }
+  };
+}
+
+function setDarkModeShared(next: boolean) {
+  if (typeof window === "undefined") return;
+  document.documentElement.classList.toggle("dark", next);
+  window.localStorage.setItem("theme", next ? "dark" : "light");
+  for (const listener of listeners) listener();
 }
 
 export default function ThemeToggle() {
-  const mounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
-  const [darkMode, setDarkMode] = useState<boolean>(getInitialDarkMode);
+  const darkMode = useSyncExternalStore(subscribe, readDarkMode, () => false);
 
   useEffect(() => {
-    if (!mounted) return;
     document.documentElement.classList.toggle("dark", darkMode);
-    window.localStorage.setItem("theme", darkMode ? "dark" : "light");
-  }, [darkMode, mounted]);
-
-  // Render neutral placeholder until mounted so SSR and client markup match
-  if (!mounted) {
-    return (
-      <button
-        type="button"
-        className="neo-button flex h-12 w-12 items-center justify-center bg-[var(--bg-panel)] text-2xl leading-none text-[var(--text-main)]"
-        aria-label="Toggle theme"
-        title="Toggle theme"
-      >
-        <span aria-hidden="true">&nbsp;</span>
-      </button>
-    );
-  }
+  }, [darkMode]);
 
   return (
     <button
       type="button"
-      onClick={() => setDarkMode((value) => !value)}
-      className="neo-button flex h-12 w-12 items-center justify-center bg-[var(--bg-panel)] text-2xl leading-none text-[var(--text-main)]"
+      onClick={() => setDarkModeShared(!darkMode)}
+      className="neo-button neo-button-theme flex h-10 w-10 items-center justify-center"
       aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
       title={darkMode ? "Light mode" : "Dark mode"}
+      aria-pressed={darkMode}
     >
-      <span aria-hidden="true">{darkMode ? "\u2600" : "\u263E"}</span>
+      <ToolIcon name={darkMode ? "Sun" : "Moon"} size={17} />
     </button>
   );
 }

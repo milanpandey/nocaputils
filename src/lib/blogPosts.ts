@@ -10,6 +10,136 @@ export interface BlogPostItem {
 }
 
 export const BLOG_POSTS: BlogPostItem[] = [
+    // ─── Dec 19, 2026 ────────────────────────────────────────────────────────
+    {
+        slug: "agent-ready-web-tools-webmcp-llms-txt-and-zero-upload-architecture",
+        title: "Building Agent-Ready Web Tools: WebMCP, llms.txt & Zero-Upload Architecture",
+        date: "Dec 19, 2026",
+        category: "Tech",
+        tags: ["WebMCP", "AI Agents", "SEO", "Privacy", "Release"],
+        toolPath: "/tools",
+        excerpt: "How nocaputils exposes structured JSON manifests, llms.txt discovery files, Schema.org graphs, and Chrome WebMCP actions so both humans and AI agents can use local browser tools safely.",
+        content: `Modern utility sites face a new kind of visitor alongside human users: AI search crawlers recommending tools in chat answers, and interactive browser agents attempting to operate web interfaces on a user's behalf.
+
+As part of our December 2026 platform overhaul, we upgraded **nocaputils** with a unified discovery and automation layer while keeping every computation strictly inside your browser tab.
+
+### 1. Programmatic File Injection & WebMCP Support
+Browser-based AI agents routinely get stuck when a web app hides behind a native operating system file picker. Across our newly built studios, we register structured **WebMCP** actions via \`document.modelContext\`:
+- **No-dialog file loading**: Agents can pass raw UTF-8 text, Base64 bytes, or Data URLs directly into file-accepting studios.
+- **Deterministic DOM contracts**: Every studio built on \`ToolPageShell\` exposes \`data-tool-id\`, \`data-tool-state\` (\`idle\`, \`processing\`, \`ready\`, \`error\`), \`role="status"\` telemetry bars, and an embedded \`#nocap-tool-spec\` JSON block.
+- **Deep-link query presets**: URL parameters such as \`?format=webp&quality=80\`, \`?tab=types\`, or \`?mode=wifi\` let users and assistants share pre-configured local workspaces in a single link.
+
+### 2. Machine-Readable Discovery for AI & Search Crawlers
+To help search engines and answer engines verify our zero-upload guarantees accurately, the static build generates:
+- **\`/llms.txt\` and \`/llms-full.txt\`**: Clean Markdown references grouping every live utility, its accepted file formats, local Web API engine, and supported query presets.
+- **\`/tools.json\`**: Structured JSON manifest ready for automated catalogs and tool registries.
+- **Schema.org \`@graph\` JSON-LD**: Each studio emits \`WebApplication\`, \`BreadcrumbList\`, \`FAQPage\`, and \`HowTo\` structured data matching the visible reference guide directly below the workspace.
+
+### 3. Global ⌘K Command Palette & Local File Handoff
+For humans, moving across 58 local utilities should feel instantaneous. Press **⌘K** (or **Ctrl+K** / **/**) anywhere on the site to search by task, format, or engine, pin favorites locally in \`localStorage\`, or drop a file on the homepage dropzone to launch any compatible studio with the file already loaded in memory.`
+    },
+    {
+        slug: "private-browser-image-toolkit-exif-scrubber-converter-screenshot-studio",
+        title: "7 New Local Image & Screenshot Studios: Lossless EXIF Scrubbing, Mockups & Batch Conversion",
+        date: "Dec 19, 2026",
+        category: "Release",
+        tags: ["Images", "EXIF", "Privacy", "WebP", "Release"],
+        toolPath: "/image-tools/image-converter",
+        excerpt: "Compress and convert PNG, JPEG, WebP, AVIF, BMP, and ICO in batches, strip EXIF/GPS bytes losslessly, frame screenshots, redact secrets, remove backgrounds, and pack favicons locally.",
+        content: `Every day people upload personal photos, product screenshots, and handwritten signatures to ad-heavy converter sites just to resize an image or remove a background. We built a complete **Image & Screenshot Tools** suite that replaces dozens of single-purpose upload sites with 7 fast, local studios.
+
+### What Is Included in the Image Suite
+- **Image Converter & Compressor** (\`/image-tools/image-converter\`): Batch convert and resize across PNG, JPEG, WebP, AVIF, BMP, and ICO with a live before/after split slider and one-click ZIP export.
+- **Screenshot & Mockup Studio** (\`/image-tools/screenshot-studio\`): Paste a screenshot with **⌘V**, wrap it in macOS, browser, Windows, or phone frames, pick social aspect presets (\`16:9\`, \`1:1\`, \`4:5\`, \`9:16\`, \`OG 1200×630\`), and export 2x PNG/WebP or copy directly to your clipboard.
+- **EXIF Inspector & Lossless Metadata Scrubber** (\`/image-tools/exif-scrubber\`): Inspect camera, lens, timestamp, and GPS tags, then remove JPEG \`APP1\`/\`APP13\`/\`COM\`, PNG ancillary text/EXIF, and WebP RIFF metadata segments at the byte level with zero pixel re-encoding.
+- **Image Redactor, Blur & Watermark** (\`/image-tools/image-redactor\`): Draw irreversible pixelate, blur, or solid blackout boxes over sensitive details in screenshots, or stamp diagonal text watermarks.
+- **Background, Chroma-Key & Signature Extractor** (\`/image-tools/background-extractor\`): Remove solid/white backgrounds, chroma-key green screens, or lift dark ink signatures off paper photos onto transparent PNGs.
+- **Favicon & App Icon Generator** (\`/image-tools/favicon-generator\`): Generate true multi-resolution binary \`favicon.ico\` files, Apple Touch icons, Android/PWA manifest packs, and ready-to-paste HTML snippets from a logo or monogram.
+- **Image Stitcher, Splitter & GIF Maker** (\`/image-tools/image-stitcher\`): Join screenshots vertically or horizontally, slice panoramas into carousel grids, or encode looping GIF89a animations locally.`
+    },
+    {
+        slug: "local-first-json-csv-sql-data-studios-for-developers",
+        title: "Local-First JSON, CSV & Developer Studios: Stop Pasting Production Data into Cloud Tools",
+        date: "Dec 19, 2026",
+        category: "Release",
+        tags: ["Developer", "JSON", "CSV", "SQL", "JWT"],
+        toolPath: "/developer-tools/csv-studio",
+        excerpt: "Introducing JSON/YAML/XML Studio, CSV/Excel/SQL Data Studio, Code-to-Image, URL Tracker Scrubber, cURL Converter, CIDR/chmod Calculators, Binary Hex Inspector, plus JWT signing & file checksums.",
+        content: `Production API payloads, customer CSV exports, JWT tokens, and raw \`curl\` commands with Bearer headers are among the riskiest things engineers paste into random online utilities. Our expanded **Developer & Data Tools** suite processes all of them inside local browser memory.
+
+### New Developer & Data Studios
+- **JSON, YAML & XML Studio** (\`/developer-tools/json-studio\`): Beautify, minify, locate exact line/column syntax errors, sort/flatten keys, browse collapsible trees and tables, run JSONPath queries, infer **TypeScript interfaces** and **JSON Schema**, and convert cleanly between JSON, YAML, and XML.
+- **CSV, Excel & SQL Data Studio** (\`/developer-tools/csv-studio\`): Load \`.csv\`, \`.tsv\`, \`.xlsx\`, or JSON arrays, profile column stats and missing values, clean and deduplicate rows, plot quick SVG charts, and export CSV, XLSX, Markdown tables, or PostgreSQL/MySQL/SQLite \`CREATE TABLE\` + \`INSERT\` statements.
+- **Code to Image Studio** (\`/developer-tools/code-to-image\`): Render syntax-highlighted snippets across 6 themes with line highlights and export crisp 2x PNG or vector SVG.
+- **URL Parser, UTM Builder & Tracker Scrubber** (\`/developer-tools/url-studio\`): Bulk-strip \`utm_*\`, \`fbclid\`, \`gclid\`, and 40+ tracking parameters from links or full Markdown blocks.
+- **cURL Converter, Code Formatter & .gitignore** (\`/developer-tools/code-formatter\`): Parse \`curl\` commands into \`fetch()\`, Axios, Python, Go, or Rust offline, format/minify SQL/HTML/CSS/JS, and combine stack \`.gitignore\` templates.
+- **Timestamp, CIDR Subnet & chmod Studio** (\`/developer-tools/sysadmin-calculators\`): Convert Unix epochs across timezones, calculate and split IPv4/IPv6 CIDR subnets, build Unix \`chmod\` matrices, and convert BigInt bases.
+- **Binary File & Hex Inspector** (\`/developer-tools/file-hex-inspector\`): Detect true file formats using 40+ magic byte signatures, inspect paginated Hex + ASCII slices without loading gigabytes into RAM, and compare two files byte-for-byte.
+
+### Upgrades to Existing Developer Utilities
+- **JWT Studio**: Now verifies \`HS256/384/512\`, \`RS256\`, and \`ES256\` signatures and signs test HMAC tokens directly via Web Crypto.
+- **Hash, Checksum & Encoding Studio**: Adds drag-and-drop file hashing (SHA-1/256/384/512 + checksum match), HMAC, Base32, HTML entities, time-ordered UUID v7, and NanoID.`
+    },
+    {
+        slug: "zero-knowledge-browser-security-aes-256-vault-ssh-keygen-totp",
+        title: "Zero-Knowledge Security in the Browser: AES-256-GCM File Vault, SSH Keygen & Offline TOTP",
+        date: "Dec 19, 2026",
+        category: "Tech",
+        tags: ["Security", "Web Crypto", "AES-256", "SSH", "TOTP"],
+        toolPath: "/security-tools/encryption-vault",
+        excerpt: "A technical guide to encrypting files with PBKDF2-SHA-256 (600,000 iterations) and AES-256-GCM, generating Ed25519/RSA/ECDSA keypairs, and computing offline 2FA codes via SubtleCrypto.",
+        content: `Modern browsers include a hardware-accelerated cryptography engine built directly into the runtime: the **Web Crypto API** (\`window.crypto.subtle\`). That means encrypting a backup archive, generating an SSH keypair, or checking a 2FA code never needs a remote server.
+
+### Authenticated File & Text Encryption (\`/security-tools/encryption-vault\`)
+Our **AES-256-GCM Vault** uses a versioned binary envelope (\`NCAP\`) for files and a copyable \`NCAP1:\` envelope for secret messages:
+- **Key derivation**: \`PBKDF2\` with \`SHA-256\` and **600,000 iterations** plus a cryptographically random 16-byte salt per encryption.
+- **Authenticated encryption**: 256-bit \`AES-GCM\` with a random 12-byte IV guarantees that both wrong passwords and single-bit tampering fail cleanly instead of producing silent garbage.
+- **Filename preservation**: Encrypted \`.ncap\` files store the UTF-8 filename inside the authenticated header so decryption restores the original file name automatically.
+
+### Passwords, Keypairs & Offline TOTP (\`/security-tools/crypto-keygen\`)
+- **CSPRNG Password & Passphrase Generator**: Backed by \`crypto.getRandomValues\`, reporting real Shannon/pool entropy bits for passwords, multi-word passphrases, PINs, and 256-bit API secrets.
+- **SSH & Crypto Keypair Generator**: Generate RSA-2048/4096, ECDSA (P-256/P-384), and Ed25519 keypairs (where supported by the browser), exporting PKCS#8 PEM, SPKI PEM, JWK, and OpenSSH \`.pub\` formats.
+- **Offline TOTP 2FA Generator**: Compute RFC 6238 HMAC-SHA1/SHA256 6-digit codes locally with a live 30-second countdown and QR setup preview.`
+    },
+    {
+        slug: "offline-ocr-pdf-studio-and-private-invoice-generation",
+        title: "Offline OCR, 4-in-1 PDF Studio, Finalized PDF-to-Word & Local Invoice Generation",
+        date: "Dec 19, 2026",
+        category: "Release",
+        tags: ["PDF", "OCR", "Invoice", "QR Code", "Workplace"],
+        toolPath: "/workplaceutilities/ocr-scanner",
+        excerpt: "Scan receipts and PDFs with local Tesseract.js WASM, convert images to PDF or watermark/Bates-number docs, export editable .docx files, generate invoices, and scan/build QR codes and barcodes.",
+        content: `Document workflows are where privacy promises usually break: free PDF sites upload contracts, invoices, tax receipts, and signed forms to third-party servers just to stamp a page number or read scanned text.
+
+Today we are expanding **PDF & Workplace Docs** with four major new studios and promoting **PDF to Word (.docx)** to **Live**:
+
+- **Offline OCR Scanner** (\`/workplaceutilities/ocr-scanner\`): Drop images, paste screenshots (**⌘V**), or upload multi-page scanned PDFs. Local self-hosted Tesseract.js WebAssembly workers extract editable text and Markdown with per-page progress and confidence scores.
+- **PDF Studio** (\`/workplaceutilities/pdf-studio\`): Combine photos into A4/Letter/Fit PDFs, render PDF pages to PNG/JPG/WebP at up to 300 DPI, apply text watermarks, \`Page X of Y\` or legal Bates numbering (\`DOC-000001\`), place drawn/typed signatures, and inspect or scrub PDF metadata.
+- **PDF to Word Converter** (\`/workplaceutilities/pdf-to-word\`): Now live and integrated with our homepage dropzone handoff and WebMCP agent actions to export editable \`.docx\` documents via \`pdfjs-dist\` and \`docx\`.
+- **Invoice, Quote & Receipt PDF Studio** (\`/workplaceutilities/invoice-generator\`): Multi-currency document builder with taxes, discounts, logo/signature upload, local \`localStorage\` drafts, and crisp vector PDF export.
+- **QR Code, Scanner & Barcode Studio** (\`/workplaceutilities/qr-barcode-studio\`): Create URL, Wi-Fi auto-join, vCard, and Email QR codes as SVG/PNG, scan QR codes from images or camera locally, and generate Code 128, EAN-13, and UPC-A barcodes.`
+    },
+    {
+        slug: "design-engineering-in-oklch-contrast-svg-optimization-and-fluid-css",
+        title: "Design Engineering Locally: OKLCH Contrast, SVG Optimization & Fluid clamp() Scales",
+        date: "Dec 19, 2026",
+        category: "Tutorial",
+        tags: ["Design", "CSS", "OKLCH", "SVG", "Accessibility"],
+        toolPath: "/design-tools/color-contrast-studio",
+        excerpt: "Use our new Design & SVG suite to build perceptually uniform OKLCH palettes, check WCAG 2.1 + APCA contrast, strip risky SVG payloads, generate 4K CSS wallpapers, and compute fluid clamp() scales.",
+        content: `Great interface craft relies on accurate math: perceptual lightness in **OKLCH**, accessible contrast ratios, lean vector paths, and fluid typography that scales smoothly without abrupt breakpoints. Our new **Design, Color & SVG** hub brings those utilities into one ad-free workspace.
+
+### Color, Palette & Accessibility Contrast Studio
+Convert seamlessly between **HEX, RGB, HSL, and OKLCH**, validate foreground/background pairs against both **WCAG 2.1 AA/AAA** and **APCA Lc**, auto-suggest the nearest accessible shade, extract dominant palettes from dropped images, and preview screenshots under Protanopia, Deuteranopia, Tritanopia, and Achromatopsia filters.
+
+### CSS Gradient, Shadow & Clamp Studio
+Experiment with linear, radial, conic, and multi-point mesh gradients (exportable as **4K PNG wallpapers** with optional SVG grain), tune layered shadows, glassmorphism, and brutalist press-shadow tokens, and generate exact CSS \`clamp()\` fluid typography scales.
+
+### Safe SVG Optimizer & Rasterizer
+Every SVG dropped into **SVG Studio** is parsed and audited via **DOMPurify** to flag or remove \`<script>\` tags, inline event handlers, and external references. Strip comments and editor metadata, round path precision to shrink file size, and rasterize cleanly to PNG, WebP, or CSS Data URIs.
+
+Paired with **Text, Case & Unicode Studio** (\`/workplaceutilities/text-studio\`) and **Unit, Aspect Ratio & Finance Calculator** (\`/workplaceutilities/unit-calculator\`), everyday design and engineering math stays one shortcut away.`
+    },
     // ─── Nov 15, 2026 ────────────────────────────────────────────────────────
     {
         slug: "online-video-editor-studio-redesign-and-large-video-export",

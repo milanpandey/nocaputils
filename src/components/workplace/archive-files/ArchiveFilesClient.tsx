@@ -1,13 +1,38 @@
 "use client";
 
 import { useState, useCallback, useRef, useMemo } from "react";
-import Link from "next/link";
 import { useWebMCP } from "@/hooks/useWebMCP";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { formatFileSize } from "@/lib/formatters";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
 import JSZip from "jszip";
+
+const HOW_IT_WORKS = [
+  "Drop or select up to 10 files (PDFs, documents, spreadsheets, or images) to add them to the local archive queue.",
+  "Set a custom output archive filename and pick STORE (no compression), DEFLATE Standard (Level 6), or MAX Compression (Level 9).",
+  "Click Create & Download ZIP to package the files directly inside browser memory with zero server uploads.",
+  "Review original vs. compressed size stats and download again with a renamed file if needed.",
+];
+
+const FAQS = [
+  {
+    question: "Are my files uploaded to a server when creating a ZIP?",
+    answer:
+      "No. File packaging and DEFLATE compression run entirely in your browser using JSZip. Zero bytes leave your device.",
+  },
+  {
+    question: "Which compression level should I choose?",
+    answer:
+      "DEFLATE Standard (Level 6) gives the best balance of speed and size reduction for mixed documents. Use STORE for already-compressed media like JPEGs, MP4s, or ZIPs, and MAX (Level 9) for text-heavy bundles.",
+  },
+  {
+    question: "Will the ZIP file open on Windows, macOS, and Linux?",
+    answer:
+      "Yes. It outputs a standard PKZIP-compatible archive that opens natively in File Explorer, macOS Finder, email clients, and command-line unzip tools.",
+  },
+];
 
 export interface ArchiveFileItem {
   id: string;
@@ -62,6 +87,10 @@ export default function ArchiveFilesClient() {
     revokeUrl("archive");
     setResultStats(null);
   }, [fileItems, revokeUrl]);
+
+  useHandoffFiles((files) => {
+    handleFilesUpload(files);
+  });
 
   const removeItem = (id: string) => {
     setFileItems(prev => prev.filter(item => item.id !== id));
@@ -207,29 +236,35 @@ export default function ArchiveFilesClient() {
     },
   ], [fileItems.length, isProcessing, customArchiveName, compressionPreset, createZipArchive, handleFilesUpload]));
 
+  const toolState = error
+    ? "error"
+    : isProcessing
+    ? "processing"
+    : resultStats || fileItems.length > 0
+    ? "ready"
+    : "idle";
+
+  const statusText = error
+    ? error
+    : isProcessing
+    ? statusMsg || "Packaging ZIP archive..."
+    : resultStats
+    ? `ZIP ready: ${resultStats.filename} (${formatFileSize(resultStats.zippedBytes)})`
+    : fileItems.length > 0
+    ? `${fileItems.length}/10 files queued · Raw: ${formatFileSize(totalInputBytes)} · Est. ZIP: ~${formatFileSize(estimatedArchiveBytes)}`
+    : "Ready for input — up to 10 files per ZIP archive";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/workplaceutilities" className="bauhaus-back-link" aria-label="Return to Workplace Utilities Hub">
-            <span aria-hidden="true">←</span> Workplace Utilities
-          </Link>
-          <ThemeToggle />
-        </div>
-
-        <main className="flex flex-1 flex-col items-center" id="main-content">
-          <div className="mb-10 text-center max-w-3xl">
-            <div className="inline-block border-4 border-black bg-[#FFB703] px-4 py-1 text-black text-sm font-black uppercase shadow-[4px_4px_0_0_#000] mb-4">
-              Enterprise Portable Archiver
-            </div>
-            <h1 className="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-none text-[var(--text-main)] mb-4">
-              Archive Files
-            </h1>
-            <p className="text-lg font-bold text-[var(--text-soft)]">
-              Package up to 10 files into a standard portable ZIP archive with zero quality loss. Custom compression levels and real-time size estimators.
-            </p>
-          </div>
-
+    <ToolPageShell
+      toolId="archive-files"
+      title="Archive Files"
+      subtitle="Package up to 10 files into a standard portable ZIP archive in browser memory with zero quality loss, compression presets, and real-time size estimates."
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      <div className="flex w-full flex-col items-center">
           <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-4 sm:p-6 mb-6">
             <div
               onDragOver={(e) => e.preventDefault()}
@@ -255,7 +290,9 @@ export default function ArchiveFilesClient() {
                 id="archive-files-input"
                 aria-label="Select Files to Archive"
               />
-              <span className={fileItems.length > 0 ? "text-3xl mb-1" : "text-5xl mb-3"} aria-hidden="true">🗂️</span>
+              <span className={`${fileItems.length > 0 ? "mb-2" : "mb-3"} text-[var(--text-main)]`} aria-hidden="true">
+                <ToolIcon name="Archive" size={fileItems.length > 0 ? 28 : 42} />
+              </span>
               <h2 className={fileItems.length > 0 ? "text-base font-black uppercase text-[var(--text-main)] mb-0.5" : "text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1"}>
                 {fileItems.length > 0 ? `Archive Queue (${fileItems.length}/10 Files Uploaded)` : "Upload Files to Archive (Up to 10 Files)"}
               </h2>
@@ -268,20 +305,22 @@ export default function ArchiveFilesClient() {
             </div>
 
             {isProcessing && (
-              <div className="mt-3 border-3 border-black bg-[var(--bg-page)] p-3 text-center font-black uppercase text-xs" role="status">
-                ⏳ {statusMsg}
+              <div className="mt-3 border-3 border-black bg-[var(--bg-page)] p-3 text-center font-black uppercase text-xs flex items-center justify-center gap-2" role="status">
+                <ToolIcon name="Clock" size={14} />
+                <span>{statusMsg}</span>
               </div>
             )}
 
             {error && (
-              <div className="mt-3 border-3 border-black bg-[#E63946] text-white p-3 font-bold text-xs" role="alert">
-                ⚠️ {error}
+              <div className="mt-3 border-3 border-black bg-[#E63946] text-white p-3 font-bold text-xs flex items-center gap-2" role="alert">
+                <ToolIcon name="X" size={14} />
+                <span>{error}</span>
               </div>
             )}
           </div>
 
           {fileItems.length > 0 && (
-            <div className="w-full max-w-4xl flex flex-col gap-6 mb-12">
+            <div className="w-full max-w-4xl flex flex-col gap-6 mb-4">
               {/* ── Top CTA Row: Create ZIP Archive ── */}
               <div className="neo-panel bg-[var(--bg-panel)] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
                 <div>
@@ -296,16 +335,17 @@ export default function ArchiveFilesClient() {
                   onClick={createZipArchive}
                   disabled={isProcessing}
                   aria-label="Download ZIP Archive File"
-                  className="neo-button bg-[#FFB703] text-black font-black uppercase px-8 py-3.5 text-base sm:text-lg flex-shrink-0 w-full sm:w-auto"
+                  className="neo-button bg-[#FFB703] text-black font-black uppercase px-8 py-3.5 text-base sm:text-lg flex-shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-2"
                 >
-                  🗂️ Create &amp; Download ZIP
+                  <ToolIcon name="Archive" size={18} />
+                  <span>Create &amp; Download ZIP</span>
                 </button>
               </div>
 
               {resultStats && (
                 <div className="neo-panel bg-[var(--bg-panel)] border-4 border-black p-6 animate-fadeIn" role="status">
                   <div className="border-3 border-black bg-[#2A9D8F] text-white p-3 text-center mb-5 flex items-center justify-center gap-2">
-                    <span className="text-2xl" aria-hidden="true">🎉</span>
+                    <ToolIcon name="Check" size={20} />
                     <h4 className="text-lg font-black uppercase tracking-tight text-white">
                       ZIP Archive Created Successfully!
                     </h4>
@@ -337,7 +377,9 @@ export default function ArchiveFilesClient() {
                       Export Archive Filename (.zip):
                     </label>
                     <div className="flex items-center gap-2">
-                      <span className="text-xl flex-shrink-0" aria-hidden="true">📦</span>
+                      <span className="text-[var(--text-main)] flex-shrink-0" aria-hidden="true">
+                        <ToolIcon name="Archive" size={18} />
+                      </span>
                       <input
                         type="text"
                         id="export-zip-filename"
@@ -356,7 +398,8 @@ export default function ArchiveFilesClient() {
                       download={`${customArchiveName.trim() || "Workplace_Archive"}.zip`}
                       className="neo-button bg-[#FFB703] text-black font-black uppercase px-8 py-3 text-base inline-flex items-center justify-center gap-2 w-full sm:w-auto"
                     >
-                      <span>📥</span> Download {customArchiveName.trim() || "Workplace_Archive"}.zip
+                      <ToolIcon name="Download" size={18} />
+                      <span>Download {customArchiveName.trim() || "Workplace_Archive"}.zip</span>
                     </a>
                   </div>
                 </div>
@@ -459,14 +502,7 @@ export default function ArchiveFilesClient() {
               </div>
             </div>
           )}
-
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel-muted)] p-6 text-center text-xs font-bold uppercase tracking-wider text-[var(--text-soft)] mb-12">
-            🔒 <strong>Enterprise Security &amp; Privacy:</strong> File packaging and ZIP archiving execute locally inside browser memory. Zero server uploads.
-          </div>
-        </main>
-
-        <Footer />
       </div>
-    </div>
+    </ToolPageShell>
   );
 }

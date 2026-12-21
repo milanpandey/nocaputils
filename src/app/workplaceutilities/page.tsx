@@ -1,29 +1,47 @@
+import type { Metadata } from "next";
 import CategoryHubPage from "@/components/CategoryHubPage";
-import { getToolsByCategory } from "@/lib/toolRegistry";
+import { getToolsForCategoryHub } from "@/lib/toolRegistry";
 
-const tools = getToolsByCategory("workplace");
+export const metadata: Metadata = {
+  title: "Free Workplace, PDF, OCR & Document Tools — Private & Local",
+  description:
+    "Merge, split, compress, stamp, OCR, and convert PDFs to Word/Markdown/images, generate invoices and QR codes, merge Excel files, transform text, and calculate units offline.",
+  keywords: [
+    "100% free",
+    "no watermark",
+    "no sign-in",
+    "no upload",
+    "free pdf tools",
+    "pdf merger",
+    "compress pdf",
+    "pdf to word docx",
+    "pdf to markdown",
+    "offline ocr scanner",
+    "free invoice generator",
+    "qr code generator barcode maker",
+    "merge excel files",
+    "markdown editor to pdf",
+    "text case converter unicode",
+    "nocaputils",
+  ],
+  alternates: { canonical: "/workplaceutilities" },
+};
+
+const tools = getToolsForCategoryHub("workplace");
 
 export default function WorkplaceUtilitiesHub() {
   return (
     <CategoryHubPage
-      title="WORKPLACE UTILITIES"
-      titleFontSize="clamp(2.5rem, 8vw, 5.5rem)"
-      taglineLead="Free. Private. Productive."
-      taglineSub="No downloads · No ads · 100% browser-based"
-      sectionTitle="Workplace Tools"
-      sectionDotColor="#2A9D8F"
+      title="PDF & Workplace"
+      highlightWord="PDF"
+      taglineLead="Private document, OCR, invoice, spreadsheet, QR, and text studios."
+      taglineSub="Every document stays on your machine with zero server processing."
+      sectionTitle="Workplace & Document Utilities"
+      sectionDotColor="var(--cat-workplace)"
       tools={tools}
-      actionLabel="Open Tool"
+      actionLabel="Open tool"
       cardIdPrefix="workplace-card"
-      useToolColorForAction
-      centerHero
-      shapes={{
-        rectColor: "#457B9D",
-        circleColor: "#E63946",
-        triColor: "#F4D35E",
-        showLines: false,
-        rectFirst: true,
-      }}
+      categoryKey="workplace"
     />
   );
 }

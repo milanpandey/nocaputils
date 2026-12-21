@@ -2,8 +2,34 @@
 
 import { useState, useCallback, useRef, useMemo } from "react";
 import { useWebMCP } from "@/hooks/useWebMCP";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
+
+const HOW_IT_WORKS = [
+  "Edit column headers and cell values directly inside the visual grid, or click Import CSV to populate rows from a spreadsheet export.",
+  "Add or remove columns and rows as needed; click the alignment button in any column header to cycle between left, center, and right.",
+  "The GitHub-Flavored Markdown output updates live below with neatly padded column widths.",
+  "Copy the raw Markdown in one click and paste it into GitHub issues, pull requests, Notion, or any Markdown editor.",
+];
+
+const FAQS = [
+  {
+    question: "Does the generated table work on GitHub, GitLab, and Notion?",
+    answer:
+      "Yes. It outputs standard GitHub-Flavored Markdown (GFM) pipe tables with :---, :---:, and ---: alignment separators.",
+  },
+  {
+    question: "Can I import a CSV file to convert it into a Markdown table?",
+    answer:
+      "Yes. Click Import CSV to load any comma-separated file whose first row contains headers; it is parsed 100% locally in your browser.",
+  },
+  {
+    question: "Are my table contents stored anywhere?",
+    answer:
+      "No. Everything runs in browser memory with zero server requests or persistence.",
+  },
+];
 
 type Alignment = "left" | "center" | "right";
 
@@ -24,10 +50,10 @@ const ALIGN_CHARS: Record<Alignment, string> = {
   right: "---:",
 };
 
-const ALIGN_ICONS: Record<Alignment, string> = {
-  left: "⬅",
-  center: "↔",
-  right: "➡",
+const ALIGN_LABELS: Record<Alignment, string> = {
+  left: "L",
+  center: "C",
+  right: "R",
 };
 
 function makeId() {
@@ -176,32 +202,40 @@ export default function MarkdownTableClient() {
   const handleCopy = () => copyWithFeedback(setCopied);
   const handleCopyOutput = () => copyWithFeedback(setCopiedOutput);
 
+  const importCsvText = useCallback((rawText: string) => {
+    setImportError(null);
+    try {
+      const { headers, rows: csvRows } = parseCsv(rawText);
+      if (headers.length === 0) throw new Error("No headers found");
+      const newCols: Column[] = headers.map((h) => ({ id: makeId(), header: h, align: "left" }));
+      const newRows: Row[] = csvRows.map((cells) => {
+        const id = makeId();
+        const cellMap: Record<string, string> = {};
+        newCols.forEach((col, i) => (cellMap[col.id] = cells[i] ?? ""));
+        return { id, cells: cellMap };
+      });
+      setCols(newCols);
+      setRows(newRows.length > 0 ? newRows : [{ id: makeId(), cells: Object.fromEntries(newCols.map((c) => [c.id, ""])) }]);
+    } catch {
+      setImportError("Failed to parse CSV. Make sure the first row contains headers.");
+    }
+  }, []);
+
+  useHandoffFiles((files) => {
+    const f = files[0];
+    if (!f) return;
+    void f.text().then((text) => importCsvText(text));
+  });
+
   // ── CSV Import ────────────────────────────────────────────────
   const handleCsvImport = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    setImportError(null);
     const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const { headers, rows: csvRows } = parseCsv(reader.result as string);
-        if (headers.length === 0) throw new Error("No headers found");
-        const newCols: Column[] = headers.map((h) => ({ id: makeId(), header: h, align: "left" }));
-        const newRows: Row[] = csvRows.map((cells) => {
-          const id = makeId();
-          const cellMap: Record<string, string> = {};
-          newCols.forEach((col, i) => (cellMap[col.id] = cells[i] ?? ""));
-          return { id, cells: cellMap };
-        });
-        setCols(newCols);
-        setRows(newRows.length > 0 ? newRows : [{ id: makeId(), cells: Object.fromEntries(newCols.map((c) => [c.id, ""])) }]);
-      } catch {
-        setImportError("Failed to parse CSV. Make sure the first row contains headers.");
-      }
-    };
+    reader.onload = () => importCsvText(reader.result as string);
     reader.readAsText(f);
     e.target.value = "";
-  }, []);
+  }, [importCsvText]);
 
   // ── WebMCP Tool Registration ──────────────────────────────────────────────
   useWebMCP(useMemo(() => [
@@ -298,37 +332,21 @@ export default function MarkdownTableClient() {
     },
   ], [cols, rows, markdown]));
 
+  const statusText = importError
+    ? importError
+    : `${cols.length} column${cols.length !== 1 ? "s" : ""} · ${rows.length} row${rows.length !== 1 ? "s" : ""} · ${markdown.length.toLocaleString()} chars`;
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <Header backLink={{ href: "/workplaceutilities", label: "← Workplace Utilities" }} />
-      <div className="relative mx-auto flex w-full max-w-7xl flex-col px-6 pb-8 pt-24 md:px-10 md:pt-32">
-
-        <main className="flex flex-1 flex-col items-center">
-          {/* Hero */}
-          <section className="mb-12 max-w-4xl text-center">
-            <h1 className="text-5xl font-black uppercase leading-[0.9] tracking-[-0.06em] sm:text-7xl lg:text-[6.4rem]">
-              <span className="block">Markdown</span>
-              <span className="mt-3 inline-block rotate-[-2deg] border-4 border-[var(--border-main)] bg-[var(--accent)] px-5 py-1 text-black shadow-[6px_6px_0_0_var(--border-main)]">
-                Table Gen
-              </span>
-            </h1>
-
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
-              {["Visual Editor", "CSV Import", "GitHub Flavored", "Zero Setup"].map((label) => (
-                <div
-                  key={label}
-                  className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-[0.18em]"
-                >
-                  {label}
-                </div>
-              ))}
-            </div>
-
-            <p className="mt-8 max-w-3xl text-xl font-medium leading-9 text-[var(--text-soft)]">
-              Build GitHub-Flavored Markdown tables visually. Import CSV, set column alignment, copy in one click.
-            </p>
-          </section>
-
+    <ToolPageShell
+      toolId="markdown-table"
+      title="Markdown Table Generator"
+      subtitle="Build GitHub-Flavored Markdown tables visually. Import CSV, set column alignment, and copy padded Markdown in one click."
+      statusText={statusText}
+      toolState={importError ? "error" : "ready"}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      <div className="flex w-full flex-col items-center">
           <div className="w-full max-w-5xl flex flex-col gap-6">
             {/* Toolbar */}
             <div className="flex flex-wrap items-center gap-3">
@@ -361,24 +379,35 @@ export default function MarkdownTableClient() {
                 />
               </label>
 
-              <div className="ml-auto neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest">
+              <div className="ml-auto neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest tabular-nums">
                 {cols.length} col{cols.length !== 1 ? "s" : ""} · {rows.length} row{rows.length !== 1 ? "s" : ""}
               </div>
 
               <button
                 onClick={handleCopy}
-                className={`border-4 border-[var(--border-main)] px-6 py-2.5 text-sm font-black uppercase tracking-widest shadow-[5px_5px_0_0_var(--border-main)] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0_0_var(--border-main)] ${
+                className={`border-4 border-[var(--border-main)] px-6 py-2.5 text-sm font-black uppercase tracking-widest shadow-[5px_5px_0_0_var(--border-main)] transition-[transform,box-shadow,background-color] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0_0_var(--border-main)] inline-flex items-center gap-1.5 ${
                   copied ? "bg-[var(--success)] text-black" : "bg-[var(--accent)] text-black"
                 }`}
                 id="copy-table-btn"
               >
-                {copied ? "✓ Copied!" : "Copy Markdown"}
+                {copied ? (
+                  <>
+                    <ToolIcon name="Check" size={14} />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <ToolIcon name="Copy" size={14} />
+                    <span>Copy Markdown</span>
+                  </>
+                )}
               </button>
             </div>
 
             {importError && (
-              <div className="border-l-8 border-red-500 bg-red-50 dark:bg-red-900/20 px-4 py-2 text-red-700 dark:text-red-400 text-sm font-black uppercase">
-                ⚠️ {importError}
+              <div className="border-l-8 border-red-500 bg-red-50 dark:bg-red-900/20 px-4 py-2 text-red-700 dark:text-red-400 text-sm font-black uppercase flex items-center gap-2">
+                <ToolIcon name="X" size={14} />
+                <span>{importError}</span>
               </div>
             )}
 
@@ -398,26 +427,28 @@ export default function MarkdownTableClient() {
                             type="text"
                             value={col.header}
                             onChange={(e) => updateColHeader(col.id, e.target.value)}
-                            className="flex-1 bg-transparent font-black uppercase tracking-wide outline-none text-center min-w-0 text-sm"
+                            className="flex-1 bg-transparent font-black uppercase tracking-wide outline-none text-center min-w-0 text-sm text-[var(--text-main)]"
                             placeholder="Header"
                             id={`col-header-${col.id}`}
                           />
                           <button
                             title={`Alignment: ${col.align}`}
+                            aria-label={`Cycle alignment for ${col.header} (currently ${col.align})`}
                             onClick={() => cycleAlign(col.id)}
-                            className="neo-button neo-button-theme text-xs px-1.5 py-0.5 flex-shrink-0"
+                            className="neo-button neo-button-theme text-xs px-1.5 py-0.5 flex-shrink-0 font-mono"
                             id={`align-${col.id}`}
                           >
-                            {ALIGN_ICONS[col.align]}
+                            {ALIGN_LABELS[col.align]}
                           </button>
                           <button
                             onClick={() => removeColumn(col.id)}
-                            className="text-xs opacity-40 hover:text-red-500 hover:opacity-100 transition-opacity flex-shrink-0 font-black px-1"
+                            className="text-xs opacity-50 hover:text-red-500 hover:opacity-100 transition-opacity flex-shrink-0 font-black px-1"
                             title="Remove column"
+                            aria-label={`Remove column ${col.header}`}
                             disabled={cols.length <= 1}
                             id={`remove-col-${col.id}`}
                           >
-                            ✕
+                            <ToolIcon name="X" size={12} />
                           </button>
                         </div>
                       </th>
@@ -451,7 +482,7 @@ export default function MarkdownTableClient() {
                             type="text"
                             value={row.cells[col.id] ?? ""}
                             onChange={(e) => updateCell(row.id, col.id, e.target.value)}
-                            className="w-full bg-transparent outline-none text-sm"
+                            className="w-full bg-transparent outline-none text-sm text-[var(--text-main)]"
                             placeholder="—"
                             id={`cell-${row.id}-${col.id}`}
                           />
@@ -463,9 +494,10 @@ export default function MarkdownTableClient() {
                           disabled={rows.length <= 1}
                           className="text-xs text-[var(--text-soft)] hover:text-red-500 font-black px-1"
                           title="Remove row"
+                          aria-label="Remove row"
                           id={`remove-row-${row.id}`}
                         >
-                          ✕
+                          <ToolIcon name="X" size={12} />
                         </button>
                       </td>
                     </tr>
@@ -482,30 +514,27 @@ export default function MarkdownTableClient() {
                 </span>
                 <button
                   onClick={handleCopyOutput}
-                  className={`neo-button text-xs font-black uppercase tracking-widest px-4 py-1.5 ${
+                  className={`neo-button text-xs font-black uppercase tracking-widest px-4 py-1.5 inline-flex items-center gap-1 ${
                     copiedOutput ? "bg-[var(--success)] text-black" : "neo-button-theme"
                   }`}
                   id="copy-markdown-output-btn"
                 >
-                  {copiedOutput ? "✓ Copied!" : "Copy"}
+                  {copiedOutput ? (
+                    <>
+                      <ToolIcon name="Check" size={13} />
+                      <span>Copied!</span>
+                    </>
+                  ) : (
+                    "Copy"
+                  )}
                 </button>
               </div>
-              <pre className="overflow-x-auto p-4 text-sm font-mono leading-relaxed whitespace-pre">
+              <pre className="overflow-x-auto p-4 text-sm font-mono leading-relaxed whitespace-pre text-[var(--text-main)]">
                 <code>{markdown}</code>
               </pre>
             </div>
-
-            {/* Tip */}
-            <p className="text-xs font-bold uppercase tracking-widest text-[var(--text-soft)] text-center">
-              💡 Paste directly into GitHub issues, PRs, Notion, or any Markdown editor.
-            </p>
           </div>
-        </main>
-
-        <div className="mt-8">
-          <Footer />
-        </div>
       </div>
-    </div>
+    </ToolPageShell>
   );
 }

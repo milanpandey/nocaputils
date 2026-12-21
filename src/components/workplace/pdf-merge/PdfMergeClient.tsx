@@ -1,14 +1,39 @@
 "use client";
 
 import { useState, useCallback, useRef, useMemo } from "react";
-import Link from "next/link";
 import { useWebMCP } from "@/hooks/useWebMCP";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { formatFileSize } from "@/lib/formatters";
 import { triggerBlobDownload } from "@/lib/download";
 import { withPdfDocument, canvasToBytes } from "@/lib/pdfWorker";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
+
+const HOW_IT_WORKS = [
+  "Drop or select up to 5 unencrypted PDF documents to generate first-page thumbnails and inspect page counts.",
+  "Use the Up and Down buttons to arrange the exact top-to-bottom merge sequence, or remove any file from the queue.",
+  "Leave compression off for lossless vector merging via pdf-lib, or enable compression and pick High Quality, Balanced, or Max Compression.",
+  "Click Download Merged PDF to consolidate and save the combined document straight from browser memory.",
+];
+
+const FAQS = [
+  {
+    question: "Does merging PDFs preserve selectable text and vector graphics?",
+    answer:
+      "Yes, when compression is disabled (default), pdf-lib copies original PDF pages directly without rasterizing text or graphics.",
+  },
+  {
+    question: "Are my PDF files uploaded anywhere?",
+    answer:
+      "No. Thumbnail rendering, page copying, and optional compression all execute strictly in your browser with zero server uploads.",
+  },
+  {
+    question: "How many PDFs can I merge at once?",
+    answer:
+      "You can combine up to 5 PDF files in a single merge queue. For reordering, rotating, or deleting individual pages inside a single PDF, use the PDF Page Manager.",
+  },
+];
 
 export interface PdfFileItem {
   id: string;
@@ -217,6 +242,10 @@ export default function PdfMergeClient() {
     }
   }, [pdfItems, enableCompression, compressionPreset, totalPages]);
 
+  useHandoffFiles((files) => {
+    void handleFilesUpload(files);
+  });
+
   // ── WebMCP Tool Registration ──────────────────────────────────────────────
   useWebMCP(useMemo(() => [
     {
@@ -280,30 +309,35 @@ export default function PdfMergeClient() {
     },
   ], [pdfItems.length, totalPages, isProcessing, enableCompression, compressionPreset, mergePdfs, handleFilesUpload]));
 
+  const toolState = error
+    ? "error"
+    : isProcessing
+    ? "processing"
+    : pdfItems.length > 0
+    ? "ready"
+    : "idle";
+
+  const statusText = error
+    ? error
+    : isProcessing
+    ? statusMsg || "Merging PDFs..."
+    : pdfItems.length > 0
+    ? `${pdfItems.length}/5 PDFs queued · ${totalPages} total pages · Est. output: ~${formatFileSize(estimatedFinalSizeBytes)}`
+    : "Ready for input — upload up to 5 PDF documents";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/workplaceutilities" className="bauhaus-back-link" aria-label="Return to Workplace Utilities Hub">
-            <span aria-hidden="true">←</span> Workplace Utilities
-          </Link>
-          <ThemeToggle />
-        </div>
-
-        <main className="flex flex-1 flex-col items-center" id="main-content">
-          <div className="mb-10 text-center max-w-3xl">
-            <div className="inline-block border-4 border-black bg-[#457B9D] px-4 py-1 text-white text-sm font-black uppercase shadow-[4px_4px_0_0_#000] mb-4">
-              Enterprise Document Consolidation
-            </div>
-            <h1 className="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-none text-[var(--text-main)] mb-4">
-              PDF Merge
-            </h1>
-            <p className="text-lg font-bold text-[var(--text-soft)]">
-              Combine up to 5 PDF files into a single consolidated document. Reorder files in your exact sequence and toggle size compression options.
-            </p>
-          </div>
-
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-8 sm:p-10 mb-8">
+    <ToolPageShell
+      toolId="pdf-merge"
+      title="PDF Merge"
+      highlightWord="Merge"
+      subtitle="Combine up to 5 PDF files into a single consolidated document locally. Reorder files in sequence and toggle optional compression."
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      <div className="flex w-full flex-col items-center">
+          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-8 sm:p-10 mb-6">
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -327,7 +361,9 @@ export default function PdfMergeClient() {
                 id="pdf-merge-file-input"
                 aria-label="Select PDF files to merge"
               />
-              <span className="text-5xl mb-3" aria-hidden="true">📑</span>
+              <span className="mb-3 text-[var(--text-main)]" aria-hidden="true">
+                <ToolIcon name="Layers" size={42} />
+              </span>
               <h2 className="text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1">
                 Upload PDFs to Merge (Up to 5 Files)
               </h2>
@@ -340,20 +376,22 @@ export default function PdfMergeClient() {
             </div>
 
             {isProcessing && (
-              <div className="mt-4 border-4 border-black bg-[var(--bg-page)] p-4 text-center font-black uppercase text-sm" role="status">
-                ⏳ {statusMsg}
+              <div className="mt-4 border-4 border-black bg-[var(--bg-page)] p-4 text-center font-black uppercase text-sm flex items-center justify-center gap-2" role="status">
+                <ToolIcon name="Clock" size={16} />
+                <span>{statusMsg}</span>
               </div>
             )}
 
             {error && (
-              <div className="mt-4 border-4 border-black bg-[#E63946] text-white p-4 font-bold text-sm" role="alert">
-                ⚠️ {error}
+              <div className="mt-4 border-4 border-black bg-[#E63946] text-white p-4 font-bold text-sm flex items-center gap-2" role="alert">
+                <ToolIcon name="X" size={16} />
+                <span>{error}</span>
               </div>
             )}
           </div>
 
           {pdfItems.length > 0 && (
-            <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-6 sm:p-8 mb-12">
+            <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-6 sm:p-8 mb-4">
               <div className="border-4 border-black bg-[var(--bg-page)] p-6 mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                   <div className="flex items-center gap-3">
@@ -382,7 +420,8 @@ export default function PdfMergeClient() {
                     aria-label="Download consolidated merged PDF document"
                     className="neo-button bg-[#E63946] text-white font-black uppercase px-8 py-3 text-base flex items-center gap-2"
                   >
-                    <span>📥 Download Merged PDF</span>
+                    <ToolIcon name="Download" size={18} />
+                    <span>Download Merged PDF</span>
                   </button>
                   <span className="text-[11px] font-black uppercase text-[#2A9D8F]">
                     Estimated Output Size: ~{formatFileSize(estimatedFinalSizeBytes)}
@@ -490,7 +529,9 @@ export default function PdfMergeClient() {
                         {item.previewUrl ? (
                           <img src={item.previewUrl} alt={`Thumbnail preview of ${item.name}`} className="w-full h-full object-cover" />
                         ) : (
-                          <span className="text-white text-xs" aria-hidden="true">📄</span>
+                          <span className="text-white" aria-hidden="true">
+                            <ToolIcon name="FileText" size={18} />
+                          </span>
                         )}
                       </div>
 
@@ -519,14 +560,7 @@ export default function PdfMergeClient() {
               </div>
             </div>
           )}
-
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel-muted)] p-6 text-center text-xs font-bold uppercase tracking-wider text-[var(--text-soft)] mb-12">
-            🔒 <strong>Enterprise Security &amp; Privacy:</strong> PDF merging and page copy operations execute strictly inside browser memory. Zero server uploads.
-          </div>
-        </main>
-
-        <Footer />
       </div>
-    </div>
+    </ToolPageShell>
   );
 }

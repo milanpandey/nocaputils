@@ -1,9 +1,34 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import Link from "next/link";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
+
+const HOW_IT_WORKS = [
+  "Type a JavaScript regular expression pattern and toggle flags such as Global (g), Case Insensitive (i), Multiline (m), Dot All (s), or Unicode (u).",
+  "Paste or drop a test string to see live syntax-highlighted matches and capture group tables.",
+  "Open the built-in Regex Cheat Sheet to insert common tokens or ready-made patterns for emails, URLs, IPv4 addresses, UUIDs, and phone numbers.",
+  "Matching runs off the main thread inside a Web Worker with a 250ms ReDoS timeout so slow patterns never freeze your tab.",
+];
+
+const FAQS = [
+  {
+    question: "Which regex flavor is used?",
+    answer:
+      "Patterns are evaluated using your browser's native JavaScript RegExp engine inside an isolated Web Worker.",
+  },
+  {
+    question: "Why did my pattern time out after 250ms?",
+    answer:
+      "To protect your browser from catastrophic backtracking (ReDoS), the tester terminates any worker execution that exceeds 250ms.",
+  },
+  {
+    question: "Is my test string sent anywhere?",
+    answer:
+      "No. All regex compilation, matching, and capture group extraction run 100% locally in your browser with zero uploads.",
+  },
+];
 
 interface MatchInfo {
   index: number;
@@ -84,6 +109,12 @@ export default function RegexTesterClient() {
   const [evalResult, setEvalResult] = useState<{ matches: MatchInfo[]; error: string | null }>({
     matches: [],
     error: null,
+  });
+
+  useHandoffFiles((files) => {
+    const f = files[0];
+    if (!f) return;
+    void f.text().then((text) => setTestString(text));
   });
 
   const toggleFlag = (flag: string) => {
@@ -181,213 +212,199 @@ export default function RegexTesterClient() {
     });
   };
 
+  const toolState = !pattern ? "idle" : regexError ? "error" : "ready";
+  const statusText = !pattern
+    ? "Enter a regular expression pattern"
+    : regexError
+      ? `Regex error: ${regexError}`
+      : `/${pattern}/${flags} · ${matches.length} match${matches.length !== 1 ? "es" : ""} found`;
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/developer-tools" className="neo-button neo-button-theme flex items-center gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-all">
-            ← Dev Tools
-          </Link>
-          <ThemeToggle />
+    <ToolPageShell
+      toolId="regex-tester"
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      {/* Pattern Input */}
+      <div className="neo-panel p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="regex-pattern" className="text-xs font-black uppercase tracking-[0.15em]">
+            Regular Expression
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="neo-button inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-[var(--bg-panel-muted)] transition-colors"
+              onClick={() => setShowCheatsheet(!showCheatsheet)}
+              id="regex-cheatsheet-btn"
+            >
+              <ToolIcon name="BookOpen" size={13} />
+              <span>{showCheatsheet ? "Hide" : "Show"} Cheatsheet</span>
+            </button>
+            <button
+              type="button"
+              className="neo-button inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-[var(--bg-panel-muted)] transition-colors"
+              onClick={copyRegex}
+              id="regex-copy-btn"
+            >
+              <ToolIcon name={copied ? "Check" : "Copy"} size={13} />
+              <span>{copied ? "Copied" : "Copy Regex"}</span>
+            </button>
+          </div>
         </div>
 
-        <main className="flex flex-1 flex-col items-center">
-          <section className="mb-10 max-w-3xl text-center">
-            <h1 className="text-4xl font-black uppercase leading-[0.92] tracking-[-0.06em] sm:text-5xl">
-              🔍 Regex{" "}
-              <span className="inline-block border-4 border-[var(--border-main)] bg-[#3B82F6] px-3 py-1 text-white shadow-[4px_4px_0_0_var(--border-main)]">
-                Tester
-              </span>
-            </h1>
-            <p className="mt-4 text-sm font-bold uppercase tracking-[0.12em] text-[var(--text-soft)]">
-              Test regular expressions in real-time with match highlighting, capture groups & cheatsheet.
-            </p>
-          </section>
+        <div className="flex items-center gap-2">
+          <span className="text-lg font-mono text-[var(--text-soft)]">/</span>
+          <input
+            id="regex-pattern"
+            type="text"
+            className="dev-tool-input flex-1 font-mono"
+            value={pattern}
+            onChange={(e) => setPattern(e.target.value)}
+            placeholder="Enter regex pattern..."
+            spellCheck={false}
+          />
+          <span className="text-lg font-mono text-[var(--text-soft)]">/</span>
+          <span className="font-mono text-sm text-[var(--text-soft)]">{flags}</span>
+        </div>
 
-          {/* Pattern Input */}
-          <section className="mb-6 w-full max-w-4xl">
-            <div className="neo-panel p-6">
-              <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
-                <label htmlFor="regex-pattern" className="text-xs font-black uppercase tracking-[0.15em]">
-                  Regular Expression
-                </label>
-                <div className="flex gap-2">
-                  <button
-                    className="neo-button px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-[var(--bg-panel-muted)]"
-                    onClick={() => setShowCheatsheet(!showCheatsheet)}
-                    id="regex-cheatsheet-btn"
-                  >
-                    {showCheatsheet ? "Hide" : "Show"} Cheatsheet
-                  </button>
-                  <button
-                    className="neo-button px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-[var(--bg-panel-muted)]"
-                    onClick={copyRegex}
-                    id="regex-copy-btn"
-                  >
-                    {copied ? "Copied ✓" : "Copy Regex"}
-                  </button>
-                </div>
-              </div>
+        {/* Flags */}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[
+            { flag: "g", label: "Global" },
+            { flag: "i", label: "Case Insensitive" },
+            { flag: "m", label: "Multiline" },
+            { flag: "s", label: "Dot All" },
+            { flag: "u", label: "Unicode" },
+          ].map(({ flag, label }) => (
+            <button
+              key={flag}
+              type="button"
+              className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                flags.includes(flag)
+                  ? "bg-[#3B82F6] text-white"
+                  : "bg-[var(--bg-panel-muted)]"
+              }`}
+              onClick={() => toggleFlag(flag)}
+              id={`regex-flag-${flag}`}
+            >
+              {flag} — {label}
+            </button>
+          ))}
+        </div>
 
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-mono text-[var(--text-soft)]">/</span>
-                <input
-                  id="regex-pattern"
-                  type="text"
-                  className="dev-tool-input flex-1 font-mono"
-                  value={pattern}
-                  onChange={(e) => setPattern(e.target.value)}
-                  placeholder="Enter regex pattern..."
-                  spellCheck={false}
-                />
-                <span className="text-lg font-mono text-[var(--text-soft)]">/</span>
-                <span className="font-mono text-sm text-[var(--text-soft)]">{flags}</span>
-              </div>
+        {regexError && (
+          <div className="mt-3 flex items-center gap-2 rounded border-2 border-[#E63946] px-4 py-2" style={{ background: "rgba(230,57,70,0.1)" }}>
+            <ToolIcon name="X" size={14} className="shrink-0 text-[#E63946]" />
+            <span className="text-xs font-bold text-[#E63946]">{regexError}</span>
+          </div>
+        )}
+      </div>
 
-              {/* Flags */}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {[
-                  { flag: "g", label: "Global" },
-                  { flag: "i", label: "Case Insensitive" },
-                  { flag: "m", label: "Multiline" },
-                  { flag: "s", label: "Dot All" },
-                  { flag: "u", label: "Unicode" },
-                ].map(({ flag, label }) => (
-                  <button
-                    key={flag}
-                    className={`neo-button px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-all ${
-                      flags.includes(flag)
-                        ? "bg-[#3B82F6] text-white"
-                        : "bg-[var(--bg-panel-muted)]"
-                    }`}
-                    onClick={() => toggleFlag(flag)}
-                    id={`regex-flag-${flag}`}
-                  >
-                    {flag} — {label}
-                  </button>
+      {/* Test String */}
+      <div className="neo-panel p-6">
+        <label htmlFor="regex-test" className="mb-3 block text-xs font-black uppercase tracking-[0.15em]">
+          Test String
+        </label>
+        <textarea
+          id="regex-test"
+          className="dev-tool-textarea font-mono"
+          rows={5}
+          value={testString}
+          onChange={(e) => setTestString(e.target.value)}
+          placeholder="Enter text to test against..."
+          spellCheck={false}
+        />
+      </div>
+
+      {/* Highlighted Result */}
+      {highlightedText && (
+        <div className="neo-panel p-6">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-black uppercase tracking-[0.15em]">
+              Match Result
+            </h2>
+            <span className="text-xs font-bold tabular-nums" style={{ color: "#3B82F6" }}>
+              {matches.length} match{matches.length !== 1 ? "es" : ""} found
+            </span>
+          </div>
+          <div className="dev-tool-result-box font-mono text-sm whitespace-pre-wrap break-all leading-7">
+            {highlightedText}
+          </div>
+        </div>
+      )}
+
+      {/* Capture Groups */}
+      {matches.length > 0 && matches.some((m) => m.captures.length > 0) && (
+        <div className="neo-panel p-6">
+          <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">
+            Match Details & Capture Groups
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="dev-tool-table w-full">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Match</th>
+                  <th>Index</th>
+                  {matches[0].captures.length > 0 &&
+                    matches[0].captures.map((_, i) => (
+                      <th key={i}>Group {i + 1}</th>
+                    ))}
+                </tr>
+              </thead>
+              <tbody>
+                {matches.map((m, i) => (
+                  <tr key={i}>
+                    <td className="font-bold tabular-nums">{i + 1}</td>
+                    <td className="font-mono">{m.match}</td>
+                    <td className="tabular-nums">{m.index}</td>
+                    {m.captures.map((cap, j) => (
+                      <td key={j} className="font-mono">
+                        {cap ?? <span className="text-[var(--text-soft)]">—</span>}
+                      </td>
+                    ))}
+                  </tr>
                 ))}
-              </div>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
-              {regexError && (
-                <div className="mt-3 rounded border-2 border-[#E63946] px-4 py-2" style={{ background: "rgba(230,57,70,0.1)" }}>
-                  <span className="text-xs font-bold text-[#E63946]">⚠️ {regexError}</span>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Test String */}
-          <section className="mb-6 w-full max-w-4xl">
-            <div className="neo-panel p-6">
-              <label htmlFor="regex-test" className="mb-3 block text-xs font-black uppercase tracking-[0.15em]">
-                Test String
-              </label>
-              <textarea
-                id="regex-test"
-                className="dev-tool-textarea font-mono"
-                rows={5}
-                value={testString}
-                onChange={(e) => setTestString(e.target.value)}
-                placeholder="Enter text to test against..."
-                spellCheck={false}
-              />
-            </div>
-          </section>
-
-          {/* Highlighted Result */}
-          {highlightedText && (
-            <section className="mb-6 w-full max-w-4xl">
-              <div className="neo-panel p-6">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-xs font-black uppercase tracking-[0.15em]">
-                    Match Result
-                  </h2>
-                  <span className="text-xs font-bold" style={{ color: "#3B82F6" }}>
-                    {matches.length} match{matches.length !== 1 ? "es" : ""} found
-                  </span>
-                </div>
-                <div className="dev-tool-result-box font-mono text-sm whitespace-pre-wrap break-all leading-7">
-                  {highlightedText}
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* Capture Groups */}
-          {matches.length > 0 && matches.some((m) => m.captures.length > 0) && (
-            <section className="mb-6 w-full max-w-4xl">
-              <div className="neo-panel p-6">
-                <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">
-                  Match Details & Capture Groups
-                </h2>
-                <div className="overflow-x-auto">
-                  <table className="dev-tool-table w-full">
-                    <thead>
-                      <tr>
-                        <th>#</th>
-                        <th>Match</th>
-                        <th>Index</th>
-                        {matches[0].captures.length > 0 &&
-                          matches[0].captures.map((_, i) => (
-                            <th key={i}>Group {i + 1}</th>
-                          ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {matches.map((m, i) => (
-                        <tr key={i}>
-                          <td className="font-bold">{i + 1}</td>
-                          <td className="font-mono">{m.match}</td>
-                          <td>{m.index}</td>
-                          {m.captures.map((cap, j) => (
-                            <td key={j} className="font-mono">
-                              {cap ?? <span className="text-[var(--text-soft)]">—</span>}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* Cheatsheet */}
-          {showCheatsheet && (
-            <section className="mb-16 w-full max-w-4xl">
-              <div className="neo-panel p-6">
-                <h2 className="mb-4 text-xs font-black uppercase tracking-[0.15em]">
-                  📋 Regex Cheat Sheet
-                </h2>
-                <div className="grid gap-6 md:grid-cols-2">
-                  {CHEATSHEET.map((section) => (
-                    <div key={section.category}>
-                      <h3 className="mb-2 text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: "#3B82F6" }}>
-                        {section.category}
-                      </h3>
-                      <div className="flex flex-col gap-1">
-                        {section.items.map((item) => (
-                          <button
-                            key={item.pattern}
-                            className="flex items-center gap-3 rounded px-3 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg-panel-muted)]"
-                            onClick={() => setPattern(item.pattern)}
-                          >
-                            <code className="dev-tool-cheatsheet-code shrink-0">{item.pattern}</code>
-                            <span className="text-[var(--text-soft)]">{item.desc}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+      {/* Cheatsheet */}
+      {showCheatsheet && (
+        <div className="neo-panel p-6">
+          <h2 className="mb-4 flex items-center gap-2 text-xs font-black uppercase tracking-[0.15em]">
+            <ToolIcon name="FileText" size={14} className="shrink-0" />
+            <span>Regex Cheat Sheet</span>
+          </h2>
+          <div className="grid gap-6 md:grid-cols-2">
+            {CHEATSHEET.map((section) => (
+              <div key={section.category}>
+                <h3 className="mb-2 text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: "#3B82F6" }}>
+                  {section.category}
+                </h3>
+                <div className="flex flex-col gap-1">
+                  {section.items.map((item) => (
+                    <button
+                      key={item.pattern}
+                      type="button"
+                      className="flex items-center gap-3 rounded px-3 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg-panel-muted)]"
+                      onClick={() => setPattern(item.pattern)}
+                    >
+                      <code className="dev-tool-cheatsheet-code shrink-0">{item.pattern}</code>
+                      <span className="text-[var(--text-soft)]">{item.desc}</span>
+                    </button>
                   ))}
                 </div>
               </div>
-            </section>
-          )}
-        </main>
-
-        <Footer />
-      </div>
-    </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </ToolPageShell>
   );
 }

@@ -1,57 +1,106 @@
 import Link from "next/link";
-import { Metadata } from 'next';
-import Header from "@/components/Header";
+import type { Metadata } from "next";
+import GlobalTopBar from "@/components/GlobalTopBar";
 import Footer from "@/components/Footer";
+import ToolIcon from "@/components/ui/ToolIcon";
+import HighlightedTitle from "@/components/ui/HighlightedTitle";
 import { BLOG_POSTS } from "@/lib/blogPosts";
 
 export const metadata: Metadata = {
-    title: "nocaputils Blog | Tips and Tricks for Creators & Professionals",
-    description: "Discover privacy-first tools for video editing, workplace utilities, personality assessments, and learning games. Development updates, tutorials, and deep dives from the nocaputils team.",
+  title: "Blog — Local-First Guides, Releases & Engineering Deep Dives",
+  description:
+    "Updates, tutorials, and technical deep dives on client-side image, video, PDF, OCR, Web Crypto, design engineering, and WebMCP agent-ready browser tools.",
+  alternates: { canonical: "/blog" },
 };
 
 export default function BlogIndex() {
-    return (
-        <div className="subtle-pattern min-h-screen">
-            <Header backLink={{ href: "/", label: "← Home" }} />
-            
-            <div className="max-w-5xl mx-auto px-6 py-12 pt-24 md:pt-32">
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    name: "nocaputils Blog",
+    url: "https://nocaputils.com/blog",
+    description:
+      "Release notes and tutorials for privacy-first, 100% local in-browser utilities.",
+    blogPost: BLOG_POSTS.map((post) => ({
+      "@type": "BlogPosting",
+      headline: post.title,
+      description: post.excerpt,
+      url: `https://nocaputils.com/blog/${post.slug}`,
+      datePublished: post.date,
+    })),
+  };
 
-                <div className="mb-16">
-                    <h1 className="text-6xl md:text-8xl font-black uppercase tracking-tight leading-[0.8] mb-4 text-[var(--text-main)]">
-                        The <span className="mt-2 inline-block rotate-[-1deg] border-4 border-black bg-accent px-4 py-1 text-black shadow-[6px_6px_0_0_#000]">Blog</span>
-                    </h1>
-                    <p className="font-black text-[var(--text-soft)] mt-8 text-xl uppercase tracking-widest">
-                        Updates, creator tips, and deep dives ({BLOG_POSTS.length} articles).
-                    </p>
+  return (
+    <div className="subtle-pattern min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+
+      <GlobalTopBar />
+
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-16 pt-10 md:px-8 md:pt-14">
+        <header className="mb-12 border-b-[3px] border-[var(--border-main)] pb-6">
+          <h1 className="text-5xl font-black uppercase leading-[1.12] tracking-[-0.05em] text-[var(--text-main)] md:text-7xl">
+            <HighlightedTitle text="The Blog" highlight="Blog" />
+          </h1>
+          <p className="mt-3 max-w-2xl text-base text-[var(--text-soft)]">
+            Release notes, technical walkthroughs, and local-first tips ({BLOG_POSTS.length} articles).
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {BLOG_POSTS.map((post) => (
+            <article
+              key={post.slug}
+              className="neo-panel flex flex-col justify-between p-6 md:p-8"
+            >
+              <div>
+                <div className="mb-4 flex items-center justify-between gap-2 border-b border-black/15 pb-3">
+                  <span className="border-2 border-[var(--border-main)] bg-[var(--color-accent)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-accent-ink)]">
+                    {post.category}
+                  </span>
+                  <time className="text-xs font-semibold text-[var(--text-soft)] tabular-nums">
+                    {post.date}
+                  </time>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-                    {BLOG_POSTS.map(post => (
-                        <article key={post.slug} className="neo-panel bg-[var(--bg-panel)] p-8 hover:translate-x-[2px] hover:translate-y-[2px] transition-all flex flex-col group">
-                            <div className="flex justify-between items-start mb-6">
-                                <span className="text-xs font-black uppercase bg-accent text-black px-2 py-1 border-2 border-black">
-                                    {post.category}
-                                </span>
-                                <time className="text-xs font-bold text-[var(--text-soft)] uppercase tracking-widest">{post.date}</time>
-                            </div>
-                            
-                            <h2 className="text-3xl font-black uppercase tracking-tight mb-4 leading-none flex-grow text-[var(--text-main)]">
-                                <Link href={`/blog/${post.slug}`} className="hover:text-accent transition-colors">
-                                    {post.title}
-                                </Link>
-                            </h2>
-                            <p className="text-lg font-bold mb-8 text-[var(--text-soft)] leading-snug">{post.excerpt}</p>
-                            
-                            <Link href={`/blog/${post.slug}`} className="neo-button neo-button-theme font-black uppercase inline-flex items-center group px-6 py-3 self-start transition-all">
-                                Read Article
-                                <span className="ml-2 group-hover:translate-x-2 transition-transform">→</span>
-                            </Link>
-                        </article>
-                    ))}
-                </div>
+                <h2 className="text-2xl font-black tracking-[-0.03em] leading-tight text-[var(--text-main)]">
+                  <Link
+                    href={`/blog/${post.slug}`}
+                    className="hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-ink)]"
+                  >
+                    {post.title}
+                  </Link>
+                </h2>
+                <p className="mt-3 text-sm leading-6 text-[var(--text-soft)]">
+                  {post.excerpt}
+                </p>
+              </div>
 
-                <Footer />
-            </div>
+              <div className="mt-6 flex items-center justify-between gap-3 pt-4 border-t border-black/15">
+                <Link
+                  href={`/blog/${post.slug}`}
+                  className="neo-button neo-button-theme inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold"
+                >
+                  <span>Read article</span>
+                  <ToolIcon name="ArrowRight" size={14} />
+                </Link>
+                {post.toolPath && (
+                  <Link
+                    href={post.toolPath}
+                    className="text-xs font-bold text-[var(--text-soft)] underline hover:text-[var(--text-main)]"
+                  >
+                    Open tool
+                  </Link>
+                )}
+              </div>
+            </article>
+          ))}
         </div>
-    );
+      </main>
+
+      <Footer />
+    </div>
+  );
 }

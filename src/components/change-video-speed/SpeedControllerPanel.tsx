@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import {
   attachFFmpegProgress,
   cleanupFFmpegFiles,
@@ -128,6 +129,15 @@ export default function SpeedControllerPanel() {
       alert("Please upload a valid video file.");
     }
   };
+
+  useHandoffFiles((files) => {
+    const f = files[0];
+    if (!f) return;
+    const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
+    if (f.type.startsWith("video/") || ["mp4", "webm", "mov", "mkv", "avi", "m4v"].includes(ext)) {
+      void handleFile(f);
+    }
+  });
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();

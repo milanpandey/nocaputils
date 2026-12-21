@@ -1,20 +1,45 @@
+import type { Metadata } from "next";
 import CategoryHubPage from "@/components/CategoryHubPage";
-import { getToolsByCategory } from "@/lib/toolRegistry";
+import { getToolsForCategoryHub } from "@/lib/toolRegistry";
 
-const tools = getToolsByCategory("creator");
+export const metadata: Metadata = {
+  title: "Free Creator Video & Audio Tools — Browser FFmpeg Studio",
+  description:
+    "Edit videos, compress MP4/WebM, convert Video to GIF/MP3, reverse footage, visualize music, apply audio FX, and record your screen locally with zero uploads.",
+  keywords: [
+    "100% free",
+    "no watermark",
+    "no sign-in",
+    "no upload",
+    "free video editor",
+    "free screen recorder no watermark",
+    "video compressor",
+    "video to gif converter",
+    "video to mp3",
+    "change video speed reverse",
+    "song music visualizer",
+    "audio effects slowed reverb",
+    "video frame extractor",
+    "nocaputils",
+  ],
+  alternates: { canonical: "/creator-tools" },
+};
+
+const tools = getToolsForCategoryHub("creator");
 
 export default function CreatorToolsHub() {
   return (
     <CategoryHubPage
-      title="CREATOR TOOLS"
-      taglineLead="Professional. Private. Powerful."
-      taglineSub="No downloads · No ads · 100% browser-based"
-      sectionTitle="Audio & Video Tools"
-      sectionDotColor="#F2EF13"
+      title="Creator Tools"
+      highlightWord="Creator"
+      taglineLead="Browser-based audio and video production powered by FFmpeg WASM and Web Audio."
+      taglineSub="No downloads, no watermarks, and zero server uploads."
+      sectionTitle="Video & Audio Tools"
+      sectionDotColor="var(--cat-creator)"
       tools={tools}
-      actionLabel="Open Tool"
+      actionLabel="Open tool"
       cardIdPrefix="creator-card"
-      shapes={{ circleColor: "#F2EF13", rectColor: "#457B9D", showLines: true }}
+      categoryKey="creator"
     />
   );
 }

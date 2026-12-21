@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import NCSVisualizerCanvas, {
   renderVisualizerFrame,
   type Particle,
@@ -659,6 +660,13 @@ export default function MusicVisualizerPanel() {
   /* ────────────────────────────────────────────────────────────────────
      Drop handler
      ──────────────────────────────────────────────────────────────────── */
+
+  useHandoffFiles((files) => {
+    const f = files[0];
+    if (f && (f.type.startsWith("audio/") || f.name.match(/\.(mp3|wav|m4a|ogg|flac|aac)$/i))) {
+      setAudioFile(f);
+    }
+  });
 
   const handleAudioDrop = (e: React.DragEvent) => {
     e.preventDefault();

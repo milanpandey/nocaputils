@@ -2,9 +2,35 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { triggerBlobDownload } from "@/lib/download";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon, { type IconName } from "@/components/ui/ToolIcon";
+
+const HOW_IT_WORKS = [
+  "Write or paste Markdown in the left editor pane, or import an existing .md / .markdown file from your computer.",
+  "Use the toolbar shortcuts to wrap selected text in bold, italic, headings, inline code, code blocks, links, lists, or blockquotes.",
+  "Switch between Editor, Split, and Preview modes to inspect the sanitized HTML rendering live as you type.",
+  "Copy raw Markdown or compiled HTML to your clipboard, or export directly as .md or .html.",
+];
+
+const FAQS = [
+  {
+    question: "Is my Markdown document sent to a server for rendering?",
+    answer:
+      "No. Parsing runs locally via marked and the rendered HTML is sanitized with DOMPurify inside your browser before display.",
+  },
+  {
+    question: "Does the editor support GitHub-Flavored Markdown tables and code blocks?",
+    answer:
+      "Yes. Tables, fenced code blocks, blockquotes, lists, dividers, and inline formatting render live in the preview pane.",
+  },
+  {
+    question: "Does the Tab key insert indentation instead of leaving the editor?",
+    answer:
+      "Yes. Pressing Tab inserts two spaces at the cursor position so you can indent nested lists and code snippets smoothly.",
+  },
+];
 
 const INITIAL_MD = `# Hello, Markdown!
 
@@ -33,6 +59,7 @@ console.log(greet("World"));
 
 type FormatAction = {
   label: string;
+  icon?: IconName;
   title: string;
   before: string;
   after: string;
@@ -48,7 +75,7 @@ const FORMAT_ACTIONS: FormatAction[] = [
   { label: "`",   title: "Inline Code", before: "`",  after: "`",   placeholder: "code"       },
   { label: "```", title: "Code Block",  before: "```\n", after: "\n```", placeholder: "code block" },
   { label: "—",   title: "Divider",     before: "\n---\n", after: "", placeholder: "" },
-  { label: "🔗",  title: "Link",        before: "[", after: "](url)", placeholder: "link text" },
+  { label: "Link", icon: "Link2", title: "Link", before: "[", after: "](url)", placeholder: "link text" },
   { label: "•",   title: "List item",   before: "- ", after: "",    placeholder: "item"       },
   { label: ">",   title: "Blockquote",  before: "> ", after: "",    placeholder: "quote"      },
 ];
@@ -115,6 +142,12 @@ export default function MarkdownEditorClient() {
     }
   };
 
+  useHandoffFiles((files) => {
+    const f = files[0];
+    if (!f) return;
+    void f.text().then((text) => setSource(text));
+  });
+
   // Import .md file
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -154,38 +187,34 @@ export default function MarkdownEditorClient() {
   const lines = source.split("\n").length;
   const mins = readingTime(words);
 
+  const statusText = `${words.toLocaleString()} words · ${lines.toLocaleString()} lines · ~${mins} min read · ${viewMode} view`;
+
   return (
-    <div className="subtle-pattern min-h-screen flex flex-col">
-      <Header backLink={{ href: "/workplaceutilities", label: "← Workplace Utilities" }} />
-      <div className="relative mx-auto flex w-full max-w-[1400px] flex-col px-6 pb-6 pt-24 md:px-8 md:pt-32 flex-1">
-
-        {/* Title bar */}
-        <div className="mb-8 flex flex-wrap items-end gap-4">
-          <div>
-            <h1 className="text-5xl font-black uppercase leading-[0.9] tracking-[-0.06em] sm:text-6xl">
-              <span className="block">Markdown</span>
-              <span className="mt-2 inline-block rotate-[-2deg] border-4 border-[var(--border-main)] bg-[var(--accent)] px-4 py-1 text-black shadow-[6px_6px_0_0_var(--border-main)]">
-                Editor
-              </span>
-            </h1>
-            <p className="mt-4 text-base font-bold uppercase tracking-widest text-[var(--text-soft)]">
-              Write, preview, and export Markdown — fully offline
-            </p>
-          </div>
-          <div className="ml-auto flex flex-wrap gap-3 items-center">
-            {/* Stats */}
-            <div className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest">
-              📝 {words.toLocaleString()} words
-            </div>
-            <div className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest">
-              📄 {lines.toLocaleString()} lines
-            </div>
-            <div className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest">
-              ⏱ ~{mins} min read
-            </div>
-          </div>
+    <ToolPageShell
+      toolId="markdown-editor"
+      title="Markdown Editor"
+      subtitle="Write, preview, and export Markdown in a live split-pane editor with toolbar shortcuts and sanitized HTML preview — fully offline."
+      statusText={statusText}
+      toolState={source.trim() ? "ready" : "idle"}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+      actions={
+        <div className="flex flex-wrap gap-2 items-center">
+          <span className="inline-flex h-10 items-center gap-1.5 border-2 border-[var(--border-main)] bg-[var(--bg-panel)] px-3 text-xs font-bold tabular-nums">
+            <ToolIcon name="FileText" size={14} />
+            <span>{words.toLocaleString()} words</span>
+          </span>
+          <span className="inline-flex h-10 items-center gap-1.5 border-2 border-[var(--border-main)] bg-[var(--bg-panel)] px-3 text-xs font-bold tabular-nums">
+            <span>{lines.toLocaleString()} lines</span>
+          </span>
+          <span className="inline-flex h-10 items-center gap-1.5 border-2 border-[var(--border-main)] bg-[var(--bg-panel)] px-3 text-xs font-bold tabular-nums">
+            <ToolIcon name="Clock" size={14} />
+            <span>~{mins} min</span>
+          </span>
         </div>
-
+      }
+    >
+      <div className="flex flex-1 flex-col">
         {/* Toolbar */}
         <div className="mb-4 neo-panel bg-[var(--bg-panel)] flex flex-wrap items-center gap-2 px-4 py-3">
           {/* Format buttons */}
@@ -194,11 +223,12 @@ export default function MarkdownEditorClient() {
               <button
                 key={a.title}
                 title={a.title}
+                aria-label={a.title}
                 onClick={() => applyFormat(a)}
-                className="neo-button neo-button-theme px-3 py-1 text-sm font-mono font-black"
+                className="neo-button neo-button-theme px-3 py-1 text-sm font-mono font-black inline-flex items-center justify-center"
                 id={`md-fmt-${a.title.toLowerCase().replace(/\s/g, "-")}`}
               >
-                {a.label}
+                {a.icon ? <ToolIcon name={a.icon} size={14} /> : a.label}
               </button>
             ))}
           </div>
@@ -226,11 +256,25 @@ export default function MarkdownEditorClient() {
           <button onClick={handleExportHtml} className="neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest" id="md-export-html-btn">
             Export .html
           </button>
-          <button onClick={handleCopyMd} className="neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest" id="md-copy-md-btn">
-            {copied ? "✓ Copied!" : "Copy MD"}
+          <button onClick={handleCopyMd} className="neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest inline-flex items-center gap-1" id="md-copy-md-btn">
+            {copied ? (
+              <>
+                <ToolIcon name="Check" size={13} />
+                <span>Copied!</span>
+              </>
+            ) : (
+              "Copy MD"
+            )}
           </button>
-          <button onClick={handleCopyHtml} className="neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest" id="md-copy-html-btn">
-            {copiedHtml ? "✓ Copied!" : "Copy HTML"}
+          <button onClick={handleCopyHtml} className="neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest inline-flex items-center gap-1" id="md-copy-html-btn">
+            {copiedHtml ? (
+              <>
+                <ToolIcon name="Check" size={13} />
+                <span>Copied!</span>
+              </>
+            ) : (
+              "Copy HTML"
+            )}
           </button>
 
           {/* View mode */}
@@ -265,7 +309,7 @@ export default function MarkdownEditorClient() {
               <textarea
                 ref={textareaRef}
                 id="markdown-textarea"
-                className="flex-1 resize-none p-4 font-mono text-sm bg-transparent outline-none leading-relaxed"
+                className="flex-1 resize-none p-4 font-mono text-sm bg-transparent text-[var(--text-main)] outline-none leading-relaxed"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -288,11 +332,7 @@ export default function MarkdownEditorClient() {
             </div>
           )}
         </div>
-
-        <div className="mt-6">
-          <Footer />
-        </div>
       </div>
-    </div>
+    </ToolPageShell>
   );
 }

@@ -1,3 +1,5 @@
+import { ALL_TOOLS } from "@/lib/toolRegistry";
+
 export const SHOW_TRIPTEA = false;
 const TRIPTEA_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.triptea.app";
 
@@ -90,6 +92,20 @@ export const TOOL_FEEDBACK_URLS: Record<string, string> = {
   "/pii-shield":
     "https://docs.google.com/forms/d/e/1FAIpQLScUlkb4NiuqIDUckpMENYNKCXGOGUSXMuH9S4G9ItvWC-3pMQ/viewform?usp=pp_url&entry.15159524=PII+Shield",
 };
+
+/** Resolve a prefilled feedback URL for any tool route automatically. */
+export function getFeedbackUrlForPath(pathname: string): string {
+  const normalised = pathname.replace(/\/$/, "") || "/";
+  if (normalised === "/" || normalised === "/blog" || normalised.startsWith("/blog/")) {
+    return GENERIC_FEEDBACK_URL;
+  }
+  if (TOOL_FEEDBACK_URLS[normalised]) return TOOL_FEEDBACK_URLS[normalised];
+  const matchedTool = ALL_TOOLS.find((t) => t.href === normalised);
+  if (matchedTool) {
+    return `https://docs.google.com/forms/d/e/1FAIpQLScUlkb4NiuqIDUckpMENYNKCXGOGUSXMuH9S4G9ItvWC-3pMQ/viewform?usp=pp_url&entry.15159524=${encodeURIComponent(matchedTool.name)}`;
+  }
+  return GENERIC_FEEDBACK_URL;
+}
 
 // ─── PII Shield Constants & Microsoft Store Campaign Tracking ────────────────
 

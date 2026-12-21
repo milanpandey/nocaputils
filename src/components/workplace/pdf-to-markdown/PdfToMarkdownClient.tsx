@@ -2,11 +2,37 @@
 
 import { useState, useCallback, useRef, useMemo } from "react";
 import { useWebMCP } from "@/hooks/useWebMCP";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { withPdfDocument } from "@/lib/pdfWorker";
 import { triggerBlobDownload } from "@/lib/download";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
+
+const HOW_IT_WORKS = [
+  "Drop or select any PDF file to extract embedded text, font sizes, bold/italic styles, lists, and table-like column spacing via PDF.js.",
+  "If the PDF is scanned or image-based with no embedded text stream, run the built-in local Tesseract.js OCR scan directly in your browser.",
+  "Switch between Split, Preview, and Markdown views to inspect the generated headings, tables, and sanitized HTML preview.",
+  "Copy the raw Markdown to your clipboard or download it as a .md file.",
+];
+
+const FAQS = [
+  {
+    question: "Can this convert scanned PDFs without embedded text?",
+    answer:
+      "Yes. When no native text layer is detected (or when you click Run OCR Scan Instead), the tool renders pages at 2× scale and runs Tesseract.js WASM OCR locally.",
+  },
+  {
+    question: "Are my PDFs uploaded to a server?",
+    answer:
+      "No. Both PDF.js text extraction and Tesseract.js OCR execute 100% locally inside your browser memory.",
+  },
+  {
+    question: "How are headings and tables detected?",
+    answer:
+      "The converter computes the median body font size per page to assign heading levels (#, ##, ###) and detects wide horizontal gaps between text items to emit Markdown pipe tables.",
+  },
+];
 
 type ViewMode = "preview" | "source" | "split";
 type ExtractionMethod = "native" | "ocr" | null;
@@ -447,6 +473,10 @@ export default function PdfToMarkdownClient() {
     }
   }, []);
 
+  useHandoffFiles((files) => {
+    if (files[0]) void processFile(files[0]);
+  });
+
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (f) processFile(f);
@@ -518,42 +548,37 @@ export default function PdfToMarkdownClient() {
     },
   ], [file, isProcessing, pageCount, markdown, runOcrExtraction, processFile]));
 
+  const toolState = error
+    ? "error"
+    : isProcessing
+    ? "processing"
+    : markdown !== null
+    ? "ready"
+    : "idle";
+
+  const statusText = error
+    ? error
+    : isProcessing
+    ? statusMsg || "Extracting Markdown..."
+    : markdown !== null
+    ? `${file?.name ?? "PDF"} · ${pageCount} page${pageCount !== 1 ? "s" : ""} · ${extractionMethod === "ocr" ? "OCR" : markdown === "" ? "No embedded text" : "Native text"} · ${words.toLocaleString()} words`
+    : "Ready for input — drop a text-based or scanned PDF";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <Header backLink={{ href: "/workplaceutilities", label: "← Workplace Utilities" }} />
-      <div className="relative mx-auto flex w-full max-w-7xl flex-col px-6 pb-8 pt-24 md:px-10 md:pt-32">
-
-        <main className="flex flex-1 flex-col items-center">
-          {/* Hero */}
-          <section className="mb-12 max-w-4xl text-center">
-            <h1 className="text-5xl font-black uppercase leading-[0.9] tracking-[-0.06em] sm:text-7xl lg:text-[6.4rem]">
-              <span className="block">PDF to</span>
-              <span className="mt-3 inline-block rotate-[-2deg] border-4 border-[var(--border-main)] bg-[var(--accent)] px-5 py-1 text-black shadow-[6px_6px_0_0_var(--border-main)]">
-                Markdown
-              </span>
-            </h1>
-
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
-              {["100% Local", "No Uploads", "Tables & Headings", "Built-in OCR", "Works Offline"].map((label) => (
-                <div
-                  key={label}
-                  className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-[0.18em]"
-                >
-                  {label}
-                </div>
-              ))}
-            </div>
-
-            <p className="mt-8 max-w-3xl text-xl font-medium leading-9 text-[var(--text-soft)]">
-              Extract clean Markdown from text-based and scanned PDFs — headings, paragraphs, tables, bold &amp; italic.
-              Powered by PDF.js &amp; local Tesseract OCR. Rendered entirely in your browser.
-            </p>
-          </section>
-
+    <ToolPageShell
+      toolId="pdf-to-markdown"
+      title="PDF to Markdown"
+      subtitle="Extract clean Markdown from text-based and scanned PDFs — headings, paragraphs, tables, bold and italic — powered by PDF.js and local Tesseract OCR."
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      <div className="flex w-full flex-col items-center">
           {/* Upload Zone */}
-          <section className="mb-8 w-full max-w-3xl">
+          <section className="mb-6 w-full max-w-3xl">
             <div
-              className={`w-full border-4 border-dashed border-[var(--border-main)] flex flex-col items-center justify-center p-12 bg-[var(--bg-panel)] transition-all cursor-pointer shadow-[8px_8px_0_0_var(--border-main)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[6px_6px_0_0_var(--border-main)] ${
+              className={`w-full border-4 border-dashed border-[var(--border-main)] flex flex-col items-center justify-center p-12 bg-[var(--bg-panel)] transition-[transform,box-shadow,background-color] cursor-pointer shadow-[8px_8px_0_0_var(--border-main)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[6px_6px_0_0_var(--border-main)] ${
                 isDragging ? "bg-[var(--accent)]/10" : ""
               }`}
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -569,7 +594,9 @@ export default function PdfToMarkdownClient() {
                 onChange={handleFileInput}
                 id="pdf-upload"
               />
-              <div className="text-6xl mb-4">{isProcessing ? "⏳" : "📄"}</div>
+              <div className="mb-4 text-[var(--text-main)]" aria-hidden="true">
+                <ToolIcon name={isProcessing ? "Clock" : "FileCheck"} size={44} />
+              </div>
               {isProcessing ? (
                 <>
                   <span className="text-2xl font-black uppercase tracking-tighter text-[var(--text-main)] text-center">{statusMsg}</span>
@@ -592,8 +619,9 @@ export default function PdfToMarkdownClient() {
             </div>
 
             {error && (
-              <div className="mt-4 border-l-8 border-red-500 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-red-700 dark:text-red-400 text-sm font-black uppercase">
-                ⚠️ {error}
+              <div className="mt-4 border-l-8 border-red-500 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-red-700 dark:text-red-400 text-sm font-black uppercase flex items-center gap-2">
+                <ToolIcon name="X" size={16} />
+                <span>{error}</span>
               </div>
             )}
           </section>
@@ -604,27 +632,32 @@ export default function PdfToMarkdownClient() {
               {/* Stats bar */}
               <div className="mb-4 flex flex-wrap items-center gap-3">
                 <span
-                  className="inline-flex items-center border-4 border-[var(--border-main)] px-4 py-1.5 text-sm font-black uppercase tracking-widest text-black shadow-[4px_4px_0_0_var(--border-main)]"
+                  className="inline-flex items-center gap-1.5 border-4 border-[var(--border-main)] px-4 py-1.5 text-sm font-black uppercase tracking-widest text-black shadow-[4px_4px_0_0_var(--border-main)]"
                   style={{ background: extractionMethod === "ocr" ? "#F4A261" : "#54d88d" }}
                 >
-                  {extractionMethod === "ocr" ? "🔍 Scanned PDF (Extracted with OCR)" : `✅ Text PDF (${pageCount} page${pageCount !== 1 ? "s" : ""})`}
+                  <ToolIcon name={extractionMethod === "ocr" ? "ScanText" : "Check"} size={15} />
+                  <span>
+                    {extractionMethod === "ocr" ? "Scanned PDF (Extracted with OCR)" : `Text PDF (${pageCount} page${pageCount !== 1 ? "s" : ""})`}
+                  </span>
                 </span>
                 {markdown && (
                   <>
-                    <span className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest">
-                      📝 {words.toLocaleString()} words
+                    <span className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest inline-flex items-center gap-1.5 tabular-nums">
+                      <ToolIcon name="FileText" size={13} />
+                      <span>{words.toLocaleString()} words</span>
                     </span>
-                    <span className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest">
-                      📄 {markdown.length.toLocaleString()} chars
+                    <span className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-widest tabular-nums">
+                      {markdown.length.toLocaleString()} chars
                     </span>
                     {extractionMethod === "native" && (
                       <button
                         onClick={() => runOcrExtraction()}
                         disabled={isProcessing}
-                        className="ml-auto neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest"
+                        className="ml-auto neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest inline-flex items-center gap-1.5"
                         title="Force OCR scanning across pages"
                       >
-                        🔍 Run OCR Scan Instead
+                        <ToolIcon name="ScanText" size={14} />
+                        <span>Run OCR Scan Instead</span>
                       </button>
                     )}
                   </>
@@ -651,26 +684,39 @@ export default function PdfToMarkdownClient() {
                 <div className="flex gap-3">
                   <button
                     onClick={handleCopy}
-                    className="neo-button neo-button-theme px-5 py-2 text-sm font-black uppercase tracking-widest"
+                    className="neo-button neo-button-theme px-5 py-2 text-sm font-black uppercase tracking-widest inline-flex items-center gap-1.5"
                     disabled={!markdown}
                     id="copy-markdown-btn"
                   >
-                    {copied ? "✓ Copied!" : "Copy Markdown"}
+                    {copied ? (
+                      <>
+                        <ToolIcon name="Check" size={14} />
+                        <span>Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <ToolIcon name="Copy" size={14} />
+                        <span>Copy Markdown</span>
+                      </>
+                    )}
                   </button>
                   <button
                     onClick={handleDownload}
-                    className="neo-button bg-[var(--accent)] text-black px-5 py-2 text-sm font-black uppercase tracking-widest"
+                    className="neo-button bg-[var(--accent)] text-black px-5 py-2 text-sm font-black uppercase tracking-widest inline-flex items-center gap-1.5"
                     disabled={!markdown}
                     id="download-markdown-btn"
                   >
-                    Download .md
+                    <ToolIcon name="Download" size={14} />
+                    <span>Download .md</span>
                   </button>
                 </div>
               </div>
 
               {markdown === "" ? (
                 <div className="neo-panel bg-[var(--bg-panel)] p-8 text-center flex flex-col items-center gap-4">
-                  <p className="text-5xl">🖼️</p>
+                  <span className="text-[var(--text-main)]" aria-hidden="true">
+                    <ToolIcon name="ImageIcon" size={42} />
+                  </span>
                   <div>
                     <p className="font-black text-xl uppercase tracking-widest">Image-Based / Scanned PDF</p>
                     <p className="text-sm font-bold mt-2 uppercase tracking-widest text-[var(--text-soft)] max-w-lg mx-auto leading-relaxed">
@@ -680,9 +726,10 @@ export default function PdfToMarkdownClient() {
                   <button
                     onClick={() => runOcrExtraction()}
                     disabled={isProcessing}
-                    className="neo-button bg-[var(--accent)] text-black px-6 py-3 text-sm font-black uppercase tracking-widest shadow-[4px_4px_0_0_var(--border-main)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_var(--border-main)] transition-all"
+                    className="neo-button bg-[var(--accent)] text-black px-6 py-3 text-sm font-black uppercase tracking-widest shadow-[4px_4px_0_0_var(--border-main)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_var(--border-main)] transition-[transform,box-shadow] inline-flex items-center gap-2"
                   >
-                    🔍 Run Local OCR Extraction
+                    <ToolIcon name="ScanText" size={16} />
+                    <span>Run Local OCR Extraction</span>
                   </button>
                 </div>
               ) : (
@@ -698,7 +745,7 @@ export default function PdfToMarkdownClient() {
                         <span className="ml-auto">{markdown.length.toLocaleString()} chars</span>
                       </div>
                       <textarea
-                        className="flex-1 resize-none p-4 font-mono text-sm bg-transparent outline-none"
+                        className="flex-1 resize-none p-4 font-mono text-sm bg-transparent text-[var(--text-main)] outline-none"
                         value={markdown}
                         readOnly
                         style={{ minHeight: "480px" }}
@@ -723,10 +770,7 @@ export default function PdfToMarkdownClient() {
               )}
             </section>
           )}
-        </main>
-
-        <Footer />
       </div>
-    </div>
+    </ToolPageShell>
   );
 }

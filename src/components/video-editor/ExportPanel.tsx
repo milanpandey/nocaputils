@@ -16,6 +16,7 @@ import {
 type ExportState = "idle" | "loading" | "processing" | "done" | "error";
 type ExportFormat = "mp4" | "gif";
 type ResolutionPreset = "original" | "1080" | "720" | "480";
+type CutMode = "exact" | "fast";
 
 let cachedFontBytes: Uint8Array | null = null;
 
@@ -171,10 +172,13 @@ const ExportPanel = memo(function ExportPanel({
   const [state, setState] = useState<ExportState>("idle");
   const [format, setFormat] = useState<ExportFormat>("mp4");
   const [resolution, setResolution] = useState<ResolutionPreset>("original");
+  const [cutMode, setCutMode] = useState<CutMode>("exact");
   const [progress, setProgress] = useState(0);
   const [downloadUrl, setDownloadUrl] = useState("");
   const [fileName, setFileName] = useState(DEFAULT_EXPORT_FILENAME);
   const [errorMsg, setErrorMsg] = useState("");
+
+  const hasNonZeroStart = videoSegments.some((s) => s.sourceStart > 0.005);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const ffmpegRef = useRef<FFmpeg | null>(null);
@@ -188,6 +192,7 @@ const ExportPanel = memo(function ExportPanel({
   const openModal = useCallback(() => {
     cleanup();
     setState("idle");
+    setCutMode("exact");
     setProgress(0);
     setFileName(DEFAULT_EXPORT_FILENAME);
     setErrorMsg("");
@@ -207,6 +212,7 @@ const ExportPanel = memo(function ExportPanel({
     const handleClose = () => {
       cleanup();
       setState("idle");
+      setCutMode("exact");
       setProgress(0);
       setFileName(DEFAULT_EXPORT_FILENAME);
       setErrorMsg("");
@@ -406,8 +412,13 @@ const ExportPanel = memo(function ExportPanel({
         filters.push(`setpts=${(1 / playbackRate).toFixed(4)}*(PTS-STARTPTS)`);
       }
 
-      // Ensure even pixel dimensions before libx264 when any filter runs
-      if (filters.length > 0 && format === "mp4") {
+      const forceExactCutReencode = format === "mp4" && cutMode === "exact" && hasNonZeroStart;
+
+      // Ensure even pixel dimensions before libx264 when re-encoding
+      const hasOddDimensions =
+        (videoDimensions.width > 0 && videoDimensions.width % 2 !== 0) ||
+        (videoDimensions.height > 0 && videoDimensions.height % 2 !== 0);
+      if (format === "mp4" && (filters.length > 0 || (forceExactCutReencode && hasOddDimensions))) {
         filters.push("scale=trunc(iw/2)*2:trunc(ih/2)*2");
       }
 
@@ -424,7 +435,7 @@ const ExportPanel = memo(function ExportPanel({
         ...(Math.abs(volume - 1) > 0.01 ? [`volume=${volume.toFixed(2)}`] : []),
       ];
 
-      const needsReencodeVideo = filters.length > 0;
+      const needsReencodeVideo = filters.length > 0 || forceExactCutReencode;
       const needsReencodeOrigAudio =
         !stripOriginalAudio && sourceHasAudio && origSegAudioFilters.length > 0;
 
@@ -458,7 +469,9 @@ const ExportPanel = memo(function ExportPanel({
           "/input/input.mp4",
         ];
         if (needsReencodeVideo) {
-          args.push("-vf", filters.join(","));
+          if (filters.length > 0) {
+            args.push("-vf", filters.join(","));
+          }
           args.push("-c:v", "libx264", "-preset", "ultrafast");
         } else {
           args.push("-c:v", "copy");
@@ -740,6 +753,8 @@ const ExportPanel = memo(function ExportPanel({
     videoDimensions,
     format,
     resolution,
+    cutMode,
+    hasNonZeroStart,
     cleanup,
     replaceUrl,
   ]);
@@ -836,6 +851,40 @@ const ExportPanel = memo(function ExportPanel({
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {format === "mp4" && hasNonZeroStart && (
+                <div className="space-y-2">
+                  <p className="text-xs font-black uppercase tracking-widest text-[var(--text-soft)]">
+                    Cut Precision
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { id: "exact", label: "Exact Frame" },
+                        { id: "fast", label: "Fast Keyframe" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setCutMode(opt.id)}
+                        className={`border-2 border-[var(--border-main)] px-3 py-1.5 text-[11px] font-black uppercase shadow-[2px_2px_0_0_var(--border-main)] ${
+                          cutMode === opt.id
+                            ? "bg-[var(--accent)] text-black"
+                            : "bg-[var(--bg-panel)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] font-bold text-[var(--text-soft)]">
+                    {cutMode === "exact"
+                      ? "Starts at the exact split frame (re-encodes video)."
+                      : "Instant stream copy, but may include a few frames from the previous keyframe."}
+                  </p>
                 </div>
               )}
 

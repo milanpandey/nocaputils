@@ -7,6 +7,7 @@ export default function PersonalityHub() {
   return (
     <CategoryHubPage
       title="PERSONALITY TESTS"
+      highlightWord="PERSONALITY"
       titleFontSize="clamp(3rem, 9vw, 6.5rem)"
       taglineLead="Free. Private. Insightful."
       taglineSub="No downloads · No ads · 100% browser-based"
@@ -15,6 +16,7 @@ export default function PersonalityHub() {
       tools={tests}
       actionLabel="Take Test"
       cardIdPrefix="test-card"
+      categoryKey="personality"
       useToolColorForAction
       shapes={{
         circleColor: "#9C27B0",

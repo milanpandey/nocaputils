@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect, useSyncExternalStore } from "react";
-import Link from "next/link";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { formatClockTime } from "@/lib/formatters";
 import { triggerBlobDownload } from "@/lib/download";
@@ -490,308 +489,257 @@ export default function ScreenRecorderClient() {
 
   const fileSizeMB = recordedBlob ? (recordedBlob.size / (1024 * 1024)).toFixed(2) : null;
 
+  const toolStatus =
+    recordingState === "recording"
+      ? `Recording · ${formatClockTime(elapsed)}`
+      : recordingState === "paused"
+        ? `Paused · ${formatClockTime(elapsed)}`
+        : recordingState === "stopped" && fileSizeMB
+          ? `Recording ready · ${formatClockTime(elapsed)} (${fileSizeMB} MB)`
+          : "Ready to record";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/creator-tools" className="bauhaus-back-link" aria-label="Return to Creator Tools Hub">
-            <span aria-hidden="true">←</span> Creator Tools
-          </Link>
-          <ThemeToggle />
-        </div>
+    <ToolPageShell
+      toolId="screen-recorder"
+      title="Screen Recorder"
+      subtitle="Record your screen, application window, or browser tab with optional microphone and system audio. No watermarks, no time limits, zero uploads."
+      statusText={toolStatus}
+      toolState={
+        recordingState === "recording" || recordingState === "paused"
+          ? "processing"
+          : recordingState === "stopped"
+            ? "ready"
+            : error
+              ? "error"
+              : "idle"
+      }
+      howItWorks={[
+        "Choose whether to capture system audio and/or microphone audio before starting.",
+        "Click Start Recording and pick a Browser Tab, Window, or Entire Screen in the native browser prompt.",
+        "Use Space to pause/resume and Escape to stop, or open floating PiP controls on Chrome/Edge.",
+        "Preview and download your finished .webm recording directly from browser memory with zero uploads.",
+      ]}
+      faqs={[
+        {
+          question: "What format is the recording?",
+          answer:
+            "Recordings are saved as .webm (VP9/VP8 codec), which plays in modern browsers and media players like VLC.",
+        },
+        {
+          question: "Is there a time limit?",
+          answer:
+            "No. Record as long as you need. The only limit is your device's available memory.",
+        },
+        {
+          question: "Will it add a watermark?",
+          answer:
+            "Never. Your recording is clean and completely yours — no branding, no ads.",
+        },
+      ]}
+    >
+      {/* Controls Panel */}
+      <div className="w-full neo-panel bg-[var(--bg-panel)] p-6 sm:p-8">
+        {/* Options (only visible when idle) */}
+        {recordingState === "idle" && (
+          <div className="mb-6 border-2 border-[var(--border-main)] bg-[var(--bg-page)] p-5">
+            <h2 className="mb-4 text-sm font-black uppercase tracking-wider text-[var(--text-main)]">
+              Recording options
+            </h2>
+            <div className="flex flex-col gap-5 sm:flex-row sm:gap-8">
+              <label htmlFor="include-system-audio" className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="include-system-audio"
+                  checked={includeSystemAudio}
+                  onChange={(e) => setIncludeSystemAudio(e.target.checked)}
+                  className="h-5 w-5 border-2 border-black accent-[#6A4C93]"
+                />
+                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-main)]">
+                  <ToolIcon name="Radio" size={15} />
+                  <span>Capture system audio</span>
+                </span>
+              </label>
 
-        <main className="flex flex-1 flex-col items-center" id="main-content">
-          {/* Hero */}
-          <div className="mb-10 text-center max-w-3xl">
-            <div className="inline-block border-4 border-black bg-[#6A4C93] px-4 py-1 text-white text-sm font-black uppercase shadow-[4px_4px_0_0_#000] mb-4">
-              Zero Upload · No Watermark · No Time Limit
+              <label htmlFor="include-mic" className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="include-mic"
+                  checked={includeMic}
+                  onChange={(e) => setIncludeMic(e.target.checked)}
+                  className="h-5 w-5 border-2 border-black accent-[#6A4C93]"
+                />
+                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-main)]">
+                  <ToolIcon name="Music" size={15} />
+                  <span>Capture microphone audio</span>
+                </span>
+              </label>
             </div>
-            <h1 className="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-none text-[var(--text-main)] mb-4">
-              Screen Recorder
-            </h1>
-            <p className="text-lg font-bold text-[var(--text-soft)]">
-              Record your screen, application window, or browser tab with optional microphone audio.
-              100% private, zero server uploads, no watermarks, no time limits.
-            </p>
-
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              {["No Watermark", "No Time Limit", "100% Private", "Free Forever"].map(label => (
-                <div key={label} className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-[0.18em]">
-                  {label}
-                </div>
-              ))}
-            </div>
+            {includeSystemAudio && (
+              <p className="mt-3 text-xs font-medium text-[var(--text-soft)]">
+                Tip: To capture audio from videos (like YouTube), choose a <strong>Browser Tab</strong> or <strong>Entire Screen</strong> and keep <strong>&quot;Also share audio&quot;</strong> enabled in the browser prompt.
+              </p>
+            )}
           </div>
+        )}
 
-          {/* Controls Panel */}
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-8 sm:p-10 mb-8">
-            {/* Options (only visible when idle) */}
-            {recordingState === "idle" && (
-              <div className="border-4 border-black bg-[var(--bg-page)] p-6 mb-6">
-                <h3 className="text-sm font-black uppercase text-[var(--text-main)] tracking-wider mb-4">
-                  Recording Options
-                </h3>
-                <div className="flex flex-col sm:flex-row gap-6">
-                  <label htmlFor="include-system-audio" className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      id="include-system-audio"
-                      checked={includeSystemAudio}
-                      onChange={(e) => setIncludeSystemAudio(e.target.checked)}
-                      className="w-5 h-5 accent-[#6A4C93] border-2 border-black"
-                    />
-                    <span className="text-sm font-black uppercase text-[var(--text-main)]">
-                      🔊 Capture System Audio
-                    </span>
-                  </label>
+        {/* Start / Control Buttons */}
+        <div className="flex flex-col items-center gap-4">
+          {recordingState === "idle" && (
+            <button
+              onClick={startRecording}
+              className="neo-button flex w-full items-center justify-center gap-3 bg-[#E63946] px-12 py-4 text-lg font-black uppercase text-white sm:w-auto"
+            >
+              <span className="relative flex h-3.5 w-3.5" aria-hidden="true">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-white"></span>
+              </span>
+              Start recording
+            </button>
+          )}
 
-                  <label htmlFor="include-mic" className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      id="include-mic"
-                      checked={includeMic}
-                      onChange={(e) => setIncludeMic(e.target.checked)}
-                      className="w-5 h-5 accent-[#6A4C93] border-2 border-black"
-                    />
-                    <span className="text-sm font-black uppercase text-[var(--text-main)]">
-                      🎙️ Capture Microphone Audio
+          {(recordingState === "recording" || recordingState === "paused") && (
+            <div className="flex w-full flex-col items-center gap-4">
+              {/* Timer Display */}
+              <div className="border-4 border-black bg-black px-8 py-4 text-center text-white">
+                <div className="flex items-center justify-center gap-3">
+                  {recordingState === "recording" && (
+                    <span className="relative flex h-3 w-3" aria-hidden="true">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E63946] opacity-75"></span>
+                      <span className="relative inline-flex h-3 w-3 rounded-full bg-[#E63946]"></span>
                     </span>
-                  </label>
+                  )}
+                  <span className="font-mono text-4xl font-black tracking-[0.1em]">
+                    {formatClockTime(elapsed)}
+                  </span>
                 </div>
-                {includeSystemAudio && (
-                  <p className="text-xs font-bold text-[var(--text-soft)] mt-3">
-                    💡 Tip: To capture audio from videos (like YouTube), choose a <strong>Browser Tab</strong> or <strong>Entire Screen</strong> and keep <strong>&quot;Also share audio&quot;</strong> enabled in the browser prompt.
-                  </p>
+                <span className="mt-1 block text-[10px] font-black uppercase tracking-[0.2em] opacity-70">
+                  {recordingState === "recording" ? "Recording" : "Paused"}
+                </span>
+              </div>
+
+              {systemAudioWarning && (
+                <div className="w-full max-w-2xl border-2 border-[var(--border-main)] bg-[#F77F00] p-3 text-xs font-bold text-white" role="status">
+                  {systemAudioWarning}
+                </div>
+              )}
+
+              <div className="relative w-full max-w-2xl overflow-hidden border-4 border-black bg-black">
+                <video
+                  ref={livePreviewRef}
+                  muted
+                  playsInline
+                  className="w-full"
+                  style={{ maxHeight: "360px", objectFit: "contain" }}
+                />
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-3">
+                {recordingState === "recording" ? (
+                  <button
+                    onClick={pauseRecording}
+                    className="neo-button bg-[#F77F00] px-8 py-3 text-sm font-black uppercase text-white"
+                  >
+                    Pause
+                  </button>
+                ) : (
+                  <button
+                    onClick={resumeRecording}
+                    className="neo-button bg-[#2A9D8F] px-8 py-3 text-sm font-black uppercase text-white"
+                  >
+                    Resume
+                  </button>
+                )}
+                <button
+                  onClick={stopRecording}
+                  className="neo-button bg-[#E63946] px-8 py-3 text-sm font-black uppercase text-white"
+                >
+                  Stop recording
+                </button>
+                {pipSupported && !pipOpen && (
+                  <button
+                    onClick={openPipControls}
+                    className="neo-button bg-[#222] px-6 py-3 text-sm font-black uppercase text-white"
+                  >
+                    Pop-out controls
+                  </button>
                 )}
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Start / Control Buttons */}
-            <div className="flex flex-col items-center gap-4">
-              {recordingState === "idle" && (
+          {recordingState === "stopped" && recordedUrl && (
+            <div className="flex w-full flex-col items-center gap-6">
+              <div className="w-full border-2 border-[var(--border-main)] bg-[#2A9D8F] p-4 text-center text-white">
+                <h2 className="text-xl font-black uppercase tracking-tight">
+                  Recording complete
+                </h2>
+                <p className="mt-1 text-sm font-bold uppercase tracking-wider">
+                  Duration: {formatClockTime(elapsed)} · Size: {fileSizeMB} MB
+                </p>
+              </div>
+
+              <div className="w-full max-w-2xl overflow-hidden border-4 border-black bg-black">
+                <video
+                  src={recordedUrl}
+                  controls
+                  playsInline
+                  className="w-full"
+                  style={{ maxHeight: "400px" }}
+                />
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-3">
                 <button
-                  onClick={startRecording}
-                  className="neo-button bg-[#E63946] text-white font-black uppercase px-12 py-5 text-xl flex items-center gap-3 w-full sm:w-auto justify-center"
+                  onClick={downloadRecording}
+                  className="neo-button inline-flex items-center gap-2 bg-[#2A9D8F] px-8 py-3.5 text-base font-black uppercase text-white"
                 >
-                  <span className="relative flex h-4 w-4" aria-hidden="true">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-4 w-4 bg-white"></span>
-                  </span>
-                  Start Recording
+                  <ToolIcon name="Download" size={18} />
+                  <span>Download recording (.webm)</span>
                 </button>
-              )}
-
-              {(recordingState === "recording" || recordingState === "paused") && (
-                <div className="flex flex-col items-center gap-4 w-full">
-                  {/* Timer Display */}
-                  <div className="border-4 border-black bg-black text-white px-8 py-4 text-center">
-                    <div className="flex items-center gap-3 justify-center">
-                      {recordingState === "recording" && (
-                        <span className="relative flex h-3 w-3" aria-hidden="true">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E63946] opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-3 w-3 bg-[#E63946]"></span>
-                        </span>
-                      )}
-                      <span className="text-4xl font-black tracking-[0.1em] font-mono">
-                        {formatClockTime(elapsed)}
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] mt-1 block opacity-70">
-                      {recordingState === "recording" ? "Recording" : "Paused"}
-                    </span>
-                  </div>
-
-                  {/* System audio warning if user didn't share audio in browser dialog */}
-                  {systemAudioWarning && (
-                    <div className="w-full max-w-2xl border-4 border-black bg-[#F77F00] text-white p-3 font-bold text-xs" role="status">
-                      ⚠️ {systemAudioWarning}
-                    </div>
-                  )}
-
-                  {/* Live preview */}
-                  <div className="relative w-full max-w-2xl border-4 border-black bg-black overflow-hidden">
-                    <video
-                      ref={livePreviewRef}
-                      muted
-                      playsInline
-                      className="w-full"
-                      style={{ maxHeight: "360px", objectFit: "contain" }}
-                    />
-                  </div>
-
-                  {/* Control Buttons */}
-                  <div className="flex gap-3 flex-wrap justify-center">
-                    {recordingState === "recording" ? (
-                      <button
-                        onClick={pauseRecording}
-                        className="neo-button bg-[#F77F00] text-white font-black uppercase px-8 py-3 text-sm"
-                      >
-                        ⏸ Pause
-                      </button>
-                    ) : (
-                      <button
-                        onClick={resumeRecording}
-                        className="neo-button bg-[#2A9D8F] text-white font-black uppercase px-8 py-3 text-sm"
-                      >
-                        ▶ Resume
-                      </button>
-                    )}
-                    <button
-                      onClick={stopRecording}
-                      className="neo-button bg-[#E63946] text-white font-black uppercase px-8 py-3 text-sm"
-                    >
-                      ⏹ Stop Recording
-                    </button>
-                    {pipSupported && !pipOpen && (
-                      <button
-                        onClick={openPipControls}
-                        className="neo-button bg-[#222] text-white font-black uppercase px-6 py-3 text-sm"
-                      >
-                        ⧉ Pop-out Controls
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {recordingState === "stopped" && recordedUrl && (
-                <div className="w-full flex flex-col items-center gap-6">
-                  <div className="border-4 border-black bg-[#2A9D8F] text-white p-4 w-full text-center">
-                    <span className="text-3xl block mb-2" aria-hidden="true">🎉</span>
-                    <h3 className="text-xl font-black uppercase tracking-tight">
-                      Recording Complete!
-                    </h3>
-                    <p className="text-sm font-bold uppercase tracking-wider mt-1">
-                      Duration: {formatClockTime(elapsed)} · Size: {fileSizeMB} MB
-                    </p>
-                  </div>
-
-                  {/* Preview Player */}
-                  <div className="w-full max-w-2xl border-4 border-black bg-black overflow-hidden">
-                    <video
-                      src={recordedUrl}
-                      controls
-                      playsInline
-                      className="w-full"
-                      style={{ maxHeight: "400px" }}
-                    />
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex gap-3 flex-wrap justify-center">
-                    <button
-                      onClick={downloadRecording}
-                      className="neo-button bg-[#2A9D8F] text-white font-black uppercase px-10 py-4 text-lg flex items-center gap-2"
-                    >
-                      📥 Download Recording (.webm)
-                    </button>
-                    <button
-                      onClick={resetAll}
-                      className="neo-button bg-[#457B9D] text-white font-black uppercase px-8 py-4 text-sm"
-                    >
-                      🔄 Record Another
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {error && (
-              <div className="mt-6 border-4 border-black bg-[#E63946] text-white p-4 font-bold text-sm" role="alert">
-                ⚠️ {error}
-              </div>
-            )}
-          </div>
-
-          {/* How It Works + FAQ */}
-          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-            <div className="neo-panel bg-[var(--bg-panel)] p-8">
-              <h2 className="text-2xl font-black uppercase tracking-[-0.05em] mb-4">
-                How It Works
-              </h2>
-              <div className="space-y-4 text-sm leading-7 text-[var(--text-soft)]">
-                <p>
-                  <span className="font-black text-[var(--text-main)]">nocaputils</span> uses the
-                  browser&apos;s native <strong>Screen Capture API</strong> to record your screen directly —
-                  no downloads, plugins, or extensions needed.
-                </p>
-                <p>
-                  Your recording never leaves your device. The video data is captured and stored entirely
-                  in browser memory until you choose to download it.
-                </p>
-                <p>
-                  Include microphone audio to narrate tutorials, demos, and walkthroughs while
-                  capturing your screen or application window.
-                </p>
+                <button
+                  onClick={resetAll}
+                  className="neo-button inline-flex items-center gap-2 bg-[#457B9D] px-7 py-3.5 text-sm font-black uppercase text-white"
+                >
+                  <ToolIcon name="RefreshCw" size={16} />
+                  <span>Record another</span>
+                </button>
               </div>
             </div>
+          )}
+        </div>
 
-            <div className="neo-panel bg-[var(--bg-panel)] p-8">
-              <h2 className="text-2xl font-black uppercase tracking-[-0.05em] mb-4">
-                FAQ
-              </h2>
-              <div className="space-y-4 text-sm leading-7 text-[var(--text-soft)]">
-                <div>
-                  <p className="font-black uppercase tracking-[0.14em] text-[var(--text-main)]">
-                    What format is the recording?
-                  </p>
-                  <p className="mt-1">
-                    Recordings are saved as <strong>.webm</strong> (VP9/VP8 codec), which plays in all
-                    modern browsers and media players like VLC.
-                  </p>
-                </div>
-                <div>
-                  <p className="font-black uppercase tracking-[0.14em] text-[var(--text-main)]">
-                    Is there a time limit?
-                  </p>
-                  <p className="mt-1">
-                    No! Record as long as you need. The only limit is your device&apos;s available memory.
-                  </p>
-                </div>
-                <div>
-                  <p className="font-black uppercase tracking-[0.14em] text-[var(--text-main)]">
-                    Will it add a watermark?
-                  </p>
-                  <p className="mt-1">
-                    Never. Your recording is clean and completely yours — no branding, no ads.
-                  </p>
-                </div>
-              </div>
-            </div>
+        {error && (
+          <div className="mt-6 border-2 border-[var(--border-main)] bg-[#E63946] p-4 text-sm font-bold text-white" role="alert">
+            {error}
           </div>
+        )}
+      </div>
 
-          {/* Browser Support Note */}
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-6 mb-8">
-            <h3 className="text-sm font-black uppercase text-[var(--text-main)] tracking-wider mb-3">
-              🌐 Browser Compatibility
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bold text-[var(--text-soft)]">
-              <div className="border-2 border-[var(--border-main)] bg-[var(--bg-page)] p-3">
-                <span className="font-black text-[var(--text-main)] uppercase block mb-1">Screen Recording</span>
-                <span className="text-[#2A9D8F] font-black">✓</span> Chrome 72+ &nbsp;
-                <span className="text-[#2A9D8F] font-black">✓</span> Edge 79+ &nbsp;
-                <span className="text-[#2A9D8F] font-black">✓</span> Firefox 66+ &nbsp;
-                <span className="text-[#F77F00] font-black">✗</span> Safari (not supported)
-              </div>
-              <div className="border-2 border-[var(--border-main)] bg-[var(--bg-page)] p-3">
-                <span className="font-black text-[var(--text-main)] uppercase block mb-1">Floating PiP Controls</span>
-                <span className="text-[#2A9D8F] font-black">✓</span> Chrome 116+ &nbsp;
-                <span className="text-[#2A9D8F] font-black">✓</span> Edge 116+ &nbsp;
-                <span className="text-[#F77F00] font-black">✗</span> Firefox &nbsp;
-                <span className="text-[#F77F00] font-black">✗</span> Safari
-              </div>
-            </div>
-            <p className="text-[10px] font-bold text-[var(--text-soft)] uppercase tracking-wider mt-3">
-              Floating controls use the Document Picture-in-Picture API to stay visible across all tabs. On unsupported browsers, a fixed control bar appears on this page instead.
-            </p>
+      {/* Browser Support Note */}
+      <div className="neo-panel bg-[var(--bg-panel)] p-6">
+        <h2 className="mb-3 inline-flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[var(--text-main)]">
+          <ToolIcon name="Monitor" size={15} />
+          <span>Browser compatibility</span>
+        </h2>
+        <div className="grid grid-cols-1 gap-3 text-xs font-bold text-[var(--text-soft)] sm:grid-cols-2">
+          <div className="border-2 border-[var(--border-main)] bg-[var(--bg-page)] p-3">
+            <span className="mb-1 block font-black uppercase text-[var(--text-main)]">Screen recording</span>
+            <span className="font-black text-[#2A9D8F]">Yes</span> Chrome 72+ &nbsp;·&nbsp;
+            <span className="font-black text-[#2A9D8F]">Yes</span> Edge 79+ &nbsp;·&nbsp;
+            <span className="font-black text-[#2A9D8F]">Yes</span> Firefox 66+ &nbsp;·&nbsp;
+            <span className="font-black text-[#F77F00]">No</span> Safari
           </div>
-
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel-muted)] p-6 text-center text-xs font-bold uppercase tracking-wider text-[var(--text-soft)] mb-12">
-            🔒 <strong>Enterprise Security &amp; Privacy:</strong> Screen recording uses browser-native APIs. Zero data is uploaded to any server. Your recordings stay on your device.
+          <div className="border-2 border-[var(--border-main)] bg-[var(--bg-page)] p-3">
+            <span className="mb-1 block font-black uppercase text-[var(--text-main)]">Floating PiP controls</span>
+            <span className="font-black text-[#2A9D8F]">Yes</span> Chrome 116+ &nbsp;·&nbsp;
+            <span className="font-black text-[#2A9D8F]">Yes</span> Edge 116+ &nbsp;·&nbsp;
+            <span className="font-black text-[#F77F00]">No</span> Firefox &nbsp;·&nbsp;
+            <span className="font-black text-[#F77F00]">No</span> Safari
           </div>
-        </main>
-
-        <Footer />
+        </div>
+        <p className="mt-3 text-xs text-[var(--text-soft)]">
+          Floating controls use the Document Picture-in-Picture API to stay visible across tabs. On unsupported browsers, a fixed control bar appears at the bottom of this page instead.
+        </p>
       </div>
 
       {/* ── Floating Controls Bar (fallback when PiP not open) ── */}
@@ -805,57 +753,53 @@ export default function ScreenRecorderClient() {
             boxShadow: "0 -4px 30px rgba(0,0,0,0.5)",
           }}
         >
-          {/* Recording indicator */}
-          <div className="flex items-center gap-2 mr-2">
+          <div className="mr-2 flex items-center gap-2">
             {recordingState === "recording" && (
               <span className="relative flex h-3 w-3" aria-hidden="true">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E63946] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-[#E63946]"></span>
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#E63946]"></span>
               </span>
             )}
-            <span className="text-white font-mono font-black text-lg tracking-wider">
+            <span className="font-mono text-lg font-black tracking-wider text-white">
               {formatClockTime(elapsed)}
             </span>
-            <span className="text-white/50 text-[10px] font-black uppercase tracking-widest hidden sm:inline">
+            <span className="hidden text-[10px] font-black uppercase tracking-widest text-white/50 sm:inline">
               {recordingState === "recording" ? "REC" : "PAUSED"}
             </span>
           </div>
 
-          {/* Pause / Resume */}
           {recordingState === "recording" ? (
             <button
               onClick={pauseRecording}
-              className="flex items-center gap-1.5 bg-[#F77F00] hover:bg-[#E76F51] text-white font-black uppercase text-xs px-5 py-2.5 border-2 border-white/20 transition-colors"
+              className="flex items-center gap-1.5 border-2 border-white/20 bg-[#F77F00] px-5 py-2.5 text-xs font-black uppercase text-white transition-colors hover:bg-[#E76F51]"
               title="Pause recording (Space)"
             >
-              ⏸ Pause
+              Pause
             </button>
           ) : (
             <button
               onClick={resumeRecording}
-              className="flex items-center gap-1.5 bg-[#2A9D8F] hover:bg-[#238577] text-white font-black uppercase text-xs px-5 py-2.5 border-2 border-white/20 transition-colors"
+              className="flex items-center gap-1.5 border-2 border-white/20 bg-[#2A9D8F] px-5 py-2.5 text-xs font-black uppercase text-white transition-colors hover:bg-[#238577]"
               title="Resume recording (Space)"
             >
-              ▶ Resume
+              Resume
             </button>
           )}
 
-          {/* Stop */}
           <button
             onClick={stopRecording}
-            className="flex items-center gap-1.5 bg-[#E63946] hover:bg-[#c62f3b] text-white font-black uppercase text-xs px-5 py-2.5 border-2 border-white/20 transition-colors"
+            className="flex items-center gap-1.5 border-2 border-white/20 bg-[#E63946] px-5 py-2.5 text-xs font-black uppercase text-white transition-colors hover:bg-[#c62f3b]"
             title="Stop recording (Escape)"
           >
-            ⏹ Stop
+            Stop
           </button>
 
-          {/* Keyboard shortcut hints */}
-          <div className="text-white/30 text-[9px] font-bold uppercase tracking-wider ml-2 hidden md:flex items-center gap-2">
-            <span className="border border-white/20 px-1.5 py-0.5 rounded">Space</span> Pause
-            <span className="border border-white/20 px-1.5 py-0.5 rounded ml-1">Esc</span> Stop
+          <div className="ml-2 hidden items-center gap-2 text-[9px] font-bold uppercase tracking-wider text-white/30 md:flex">
+            <span className="rounded border border-white/20 px-1.5 py-0.5">Space</span> Pause
+            <span className="ml-1 rounded border border-white/20 px-1.5 py-0.5">Esc</span> Stop
           </div>
         </div>
       )}
-    </div>
+    </ToolPageShell>
   );
 }

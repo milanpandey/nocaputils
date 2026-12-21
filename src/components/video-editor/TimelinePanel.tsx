@@ -67,7 +67,7 @@ export function seekMediaToTimelineTime(
   el: HTMLMediaElement | null,
   clips: EnrichedClip[],
   time: number,
-  tolerance = 0.12,
+  tolerance = 0.005,
 ): boolean {
   if (!el || !clips.length) return false;
   const clip = getClipAtTime(clips, time);
@@ -88,7 +88,7 @@ export function seekMediaToTimelineTime(
       const flushSeek = () => {
         const queued = pendingSeekMap.get(el);
         pendingSeekMap.delete(el);
-        if (queued !== undefined && Math.abs(el.currentTime - queued) > 0.04) {
+        if (queued !== undefined && Math.abs(el.currentTime - queued) > 0.005) {
           el.currentTime = queued;
         } else {
           el.removeEventListener("seeked", flushSeek);

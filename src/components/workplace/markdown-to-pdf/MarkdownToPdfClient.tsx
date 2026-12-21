@@ -2,9 +2,35 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useWebMCP } from "@/hooks/useWebMCP";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon, { type IconName } from "@/components/ui/ToolIcon";
+
+const HOW_IT_WORKS = [
+  "Write or paste Markdown into the editor, or import an existing .md / .markdown file from disk.",
+  "Choose A4 or US Letter paper size and select one of five built-in themes (Minimal, Academic, Report, Nature, or Dark).",
+  "Click Preview PDF to verify pagination, headings, code blocks, and tables in an isolated preview frame.",
+  "Use Print PDF (Recommended) for crisp vector text via your browser's Save as PDF, or Download PDF for a direct one-click export with an invisible searchable text layer.",
+];
+
+const FAQS = [
+  {
+    question: "What is the difference between Print PDF and Download PDF?",
+    answer:
+      "Print PDF uses your browser's native vector print engine for the sharpest fonts, selectable text, and smallest file sizes. Download PDF builds a file in one click using html2canvas and jsPDF with an embedded searchable text layer.",
+  },
+  {
+    question: "Are my Markdown files or notes uploaded anywhere?",
+    answer:
+      "No. Markdown parsing, HTML sanitization, preview rendering, and PDF generation run 100% locally inside your browser.",
+  },
+  {
+    question: "Does it prevent headings from being orphaned at the bottom of a page?",
+    answer:
+      "Yes. Both the print CSS (break-after: avoid) and the direct PDF page slicer detect trailing headings and move them to the top of the next page.",
+  },
+];
 
 type PaperSize = "a4" | "letter";
 type Theme = "minimal" | "academic" | "report" | "nature" | "dark";
@@ -105,12 +131,12 @@ const PAPER_SIZES: Record<PaperSize, { width: string; height: string; label: str
   letter: { width: "8.5in", height: "11in",  label: "Letter (8.5 × 11 in)" },
 };
 
-const THEME_META: Record<Theme, { emoji: string; desc: string }> = {
-  minimal:  { emoji: "📄", desc: "Clean · Georgia serif" },
-  academic: { emoji: "🎓", desc: "Academic · Times New Roman" },
-  report:   { emoji: "📊", desc: "Report · Calibri + Color" },
-  nature:   { emoji: "🌿", desc: "Nature · Warm greens" },
-  dark:     { emoji: "🌙", desc: "Dark · Catppuccin-style" },
+const THEME_META: Record<Theme, { icon: IconName; desc: string }> = {
+  minimal:  { icon: "FileText", desc: "Clean · Georgia serif" },
+  academic: { icon: "BookOpen", desc: "Academic · Times New Roman" },
+  report:   { icon: "Table2",   desc: "Report · Calibri + Color" },
+  nature:   { icon: "Sparkles", desc: "Nature · Warm greens" },
+  dark:     { icon: "Moon",     desc: "Dark · Catppuccin-style" },
 };
 
 const SAMPLE_MD = `# Project Report
@@ -155,6 +181,12 @@ export default function MarkdownToPdfClient() {
   const [previewHtml, setPreviewHtml] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewIframeRef = useRef<HTMLIFrameElement>(null);
+
+  useHandoffFiles((files) => {
+    const f = files[0];
+    if (!f) return;
+    void f.text().then((text) => setSource(text));
+  });
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -670,45 +702,40 @@ export default function MarkdownToPdfClient() {
     },
   ], [source, paperSize, theme, words, isGenerating, handlePreview, handleGeneratePdf]));
 
+  const toolState = error
+    ? "error"
+    : isGenerating
+    ? "processing"
+    : source.trim()
+    ? "ready"
+    : "idle";
+
+  const statusText = error
+    ? error
+    : isGenerating
+    ? statusMsg || "Generating PDF..."
+    : source.trim()
+    ? `${words.toLocaleString()} words · ${source.length.toLocaleString()} chars · ${paperSize.toUpperCase()} · ${theme} theme`
+    : "Ready for input — enter Markdown or import a .md file";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <Header backLink={{ href: "/workplaceutilities", label: "← Workplace Utilities" }} />
-      <div className="relative mx-auto flex w-full max-w-7xl flex-col px-6 pb-8 pt-24 md:px-10 md:pt-32">
-
-        <main className="flex flex-1 flex-col items-center">
-          {/* Hero */}
-          <section className="mb-12 max-w-4xl text-center">
-            <h1 className="text-5xl font-black uppercase leading-[0.9] tracking-[-0.06em] sm:text-7xl lg:text-[6.4rem]">
-              <span className="block">Markdown</span>
-              <span className="mt-3 inline-block rotate-[-2deg] border-4 border-[var(--border-main)] bg-[var(--accent)] px-5 py-1 text-black shadow-[6px_6px_0_0_var(--border-main)]">
-                to PDF
-              </span>
-            </h1>
-
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
-              {["100% Local", "Vector Text PDF", "5 Themes", "Selectable Text", "Works Offline"].map((label) => (
-                <div
-                  key={label}
-                  className="neo-panel bg-[var(--bg-panel)] px-4 py-2 text-xs font-black uppercase tracking-[0.18em]"
-                >
-                  {label}
-                </div>
-              ))}
-            </div>
-
-            <p className="mt-8 max-w-3xl text-xl font-medium leading-9 text-[var(--text-soft)]">
-              Convert Markdown to a styled, vector text-ready PDF — choose your document theme and export mode.
-              Rendered 100% in your browser.
-            </p>
-          </section>
-
+    <ToolPageShell
+      toolId="markdown-to-pdf"
+      title="Markdown to PDF"
+      subtitle="Convert Markdown to a styled, vector text-ready PDF — choose your paper size, document theme, and export mode locally in your browser."
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      <div className="flex w-full flex-col items-center">
           <div className="w-full max-w-6xl grid gap-6 md:grid-cols-[1fr_310px]">
             {/* Editor */}
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-black uppercase tracking-widest text-[var(--text-soft)]">
                   Markdown Input
-                  <span className="ml-3 font-bold normal-case tracking-normal text-[var(--text-soft)]">
+                  <span className="ml-3 font-bold normal-case tracking-normal text-[var(--text-soft)] tabular-nums">
                     {words.toLocaleString()} words · {source.length.toLocaleString()} chars
                   </span>
                 </span>
@@ -738,7 +765,7 @@ export default function MarkdownToPdfClient() {
               </div>
               <textarea
                 id="md-pdf-textarea"
-                className="flex-1 resize-none neo-panel p-4 font-mono text-sm bg-[var(--bg-panel)] outline-none leading-relaxed"
+                className="flex-1 resize-none neo-panel p-4 font-mono text-sm bg-[var(--bg-panel)] text-[var(--text-main)] outline-none leading-relaxed"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 spellCheck={false}
@@ -759,21 +786,22 @@ export default function MarkdownToPdfClient() {
                   <button
                     onClick={handlePreview}
                     disabled={!source.trim()}
-                    className={`w-full border-4 border-[var(--border-main)] py-3 px-4 text-base font-black uppercase shadow-[5px_5px_0_0_var(--border-main)] transition-all flex items-center justify-center gap-2 ${
+                    className={`w-full border-4 border-[var(--border-main)] py-3 px-4 text-base font-black uppercase shadow-[5px_5px_0_0_var(--border-main)] transition-[transform,box-shadow,background-color] flex items-center justify-center gap-2 ${
                       !source.trim()
                         ? "bg-gray-400 text-gray-700 cursor-not-allowed translate-x-[2px] translate-y-[2px] shadow-[3px_3px_0_0_var(--border-main)]"
-                        : "bg-[var(--bg-panel)] hover:bg-[var(--bg-panel-muted)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0_0_var(--border-main)]"
+                        : "bg-[var(--bg-panel)] text-[var(--text-main)] hover:bg-[var(--bg-panel-muted)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0_0_var(--border-main)]"
                     }`}
                     id="preview-pdf-btn"
                   >
-                    👁 Preview PDF
+                    <ToolIcon name="Eye" size={18} />
+                    <span>Preview PDF</span>
                   </button>
 
                   {/* Action 1: Print PDF (Recommended) */}
                   <button
                     onClick={handleNativePrint}
                     disabled={isGenerating || !source.trim()}
-                    className={`w-full border-4 border-[var(--border-main)] py-3.5 px-4 text-base font-black uppercase shadow-[6px_6px_0_0_var(--border-main)] transition-all ${
+                    className={`w-full border-4 border-[var(--border-main)] py-3.5 px-4 text-base font-black uppercase shadow-[6px_6px_0_0_var(--border-main)] transition-[transform,box-shadow,background-color] ${
                       isGenerating || !source.trim()
                         ? "bg-gray-400 text-gray-700 cursor-not-allowed translate-x-[2px] translate-y-[2px] shadow-[4px_4px_0_0_var(--border-main)]"
                         : "bg-[var(--accent)] text-black hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0_0_var(--border-main)]"
@@ -787,7 +815,10 @@ export default function MarkdownToPdfClient() {
                       </span>
                     ) : (
                       <div className="flex flex-col items-center">
-                        <span>🖨️ Print PDF (Recommended)</span>
+                        <span className="inline-flex items-center gap-2">
+                          <ToolIcon name="Printer" size={18} />
+                          <span>Print PDF (Recommended)</span>
+                        </span>
                         <span className="text-[10px] font-bold opacity-80 normal-case tracking-normal">Vector text · Native Save as PDF</span>
                       </div>
                     )}
@@ -797,23 +828,27 @@ export default function MarkdownToPdfClient() {
                   <button
                     onClick={handleGeneratePdf}
                     disabled={isGenerating || !source.trim()}
-                    className={`w-full border-4 border-[var(--border-main)] py-3 px-4 text-sm font-black uppercase shadow-[4px_4px_0_0_var(--border-main)] transition-all ${
+                    className={`w-full border-4 border-[var(--border-main)] py-3 px-4 text-sm font-black uppercase shadow-[4px_4px_0_0_var(--border-main)] transition-[transform,box-shadow,background-color] ${
                       isGenerating || !source.trim()
                         ? "bg-gray-400 text-gray-700 cursor-not-allowed translate-x-[2px] translate-y-[2px] shadow-[2px_2px_0_0_var(--border-main)]"
-                        : "bg-[var(--bg-panel)] hover:bg-[var(--bg-panel-muted)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_var(--border-main)]"
+                        : "bg-[var(--bg-panel)] text-[var(--text-main)] hover:bg-[var(--bg-panel-muted)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_var(--border-main)]"
                     }`}
                     id="download-pdf-btn"
                   >
                     <div className="flex flex-col items-center">
-                      <span>⬇️ Download PDF</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <ToolIcon name="Download" size={15} />
+                        <span>Download PDF</span>
+                      </span>
                       <span className="text-[10px] font-bold opacity-70 normal-case tracking-normal text-[var(--text-soft)]">1-Click File · Embedded Text</span>
                     </div>
                   </button>
                 </div>
 
                 {error && (
-                  <div className="border-l-8 border-red-500 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-red-700 dark:text-red-400 text-xs font-black uppercase">
-                    ⚠️ {error}
+                  <div className="border-l-8 border-red-500 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-red-700 dark:text-red-400 text-xs font-black uppercase flex items-center gap-1.5">
+                    <ToolIcon name="X" size={14} />
+                    <span>{error}</span>
                   </div>
                 )}
 
@@ -824,10 +859,10 @@ export default function MarkdownToPdfClient() {
                     {(Object.entries(PAPER_SIZES) as [PaperSize, typeof PAPER_SIZES[PaperSize]][]).map(([key, val]) => (
                       <label
                         key={key}
-                        className={`flex items-center gap-3 cursor-pointer border-4 border-[var(--border-main)] px-3 py-2 transition-all ${
+                        className={`flex items-center gap-3 cursor-pointer border-4 border-[var(--border-main)] px-3 py-2 transition-colors ${
                           paperSize === key
                             ? "bg-[var(--accent)] text-black shadow-[3px_3px_0_0_var(--border-main)]"
-                            : "bg-[var(--bg-panel)] hover:bg-[var(--bg-panel-muted)]"
+                            : "bg-[var(--bg-panel)] text-[var(--text-main)] hover:bg-[var(--bg-panel-muted)]"
                         }`}
                       >
                         <input
@@ -851,10 +886,10 @@ export default function MarkdownToPdfClient() {
                     {(["minimal", "academic", "report", "nature", "dark"] as Theme[]).map((t) => (
                       <label
                         key={t}
-                        className={`flex items-center gap-3 cursor-pointer border-4 border-[var(--border-main)] px-3 py-2 transition-all ${
+                        className={`flex items-center gap-3 cursor-pointer border-4 border-[var(--border-main)] px-3 py-2 transition-colors ${
                           theme === t
                             ? "bg-[var(--accent)] text-black shadow-[3px_3px_0_0_var(--border-main)]"
-                            : "bg-[var(--bg-panel)] hover:bg-[var(--bg-panel-muted)]"
+                            : "bg-[var(--bg-panel)] text-[var(--text-main)] hover:bg-[var(--bg-panel-muted)]"
                         }`}
                       >
                         <input
@@ -865,7 +900,7 @@ export default function MarkdownToPdfClient() {
                           onChange={() => setTheme(t)}
                           className="hidden"
                         />
-                        <span className="text-lg">{THEME_META[t].emoji}</span>
+                        <ToolIcon name={THEME_META[t].icon} size={16} className="shrink-0" />
                         <div>
                           <p className="text-sm font-black uppercase tracking-wide">{t}</p>
                           <p className="text-[10px] font-bold opacity-70">{THEME_META[t].desc}</p>
@@ -874,74 +909,69 @@ export default function MarkdownToPdfClient() {
                     ))}
                   </div>
                 </div>
-
-                <p className="text-xs font-bold uppercase tracking-widest text-[var(--text-soft)] text-center leading-relaxed">
-                  Rendered 100% locally in your browser. Nothing is sent to any server.
-                </p>
               </div>
             </div>
           </div>
-        </main>
 
-        <div className="mt-8">
-          <Footer />
-        </div>
+          {/* ---- Preview Modal ---- */}
+          {showPreview && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+              onClick={(e) => { if (e.target === e.currentTarget) setShowPreview(false); }}
+            >
+              <div className="relative w-full max-w-4xl h-[85vh] flex flex-col neo-panel bg-[var(--bg-panel)] overflow-hidden">
+                {/* Modal header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b-4 border-[var(--border-main)] bg-[var(--bg-panel-muted)]">
+                  <div className="flex items-center gap-3">
+                    <h3 className="text-base font-black uppercase tracking-widest">PDF Preview</h3>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[var(--text-soft)]">
+                      <ToolIcon name={THEME_META[theme].icon} size={13} />
+                      <span>{theme} · {PAPER_SIZES[paperSize].label}</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleNativePrint}
+                      disabled={isGenerating}
+                      className="neo-button px-3.5 py-1.5 text-xs font-black uppercase tracking-widest bg-[var(--accent)] text-black border-4 border-[var(--border-main)] shadow-[3px_3px_0_0_var(--border-main)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border-main)] transition-[transform,box-shadow] inline-flex items-center gap-1.5"
+                      id="preview-print-btn"
+                      title="Print to Vector PDF"
+                    >
+                      <ToolIcon name="Printer" size={13} />
+                      <span>Print PDF (Recommended)</span>
+                    </button>
+                    <button
+                      onClick={handleGeneratePdf}
+                      disabled={isGenerating}
+                      className="neo-button neo-button-theme px-3.5 py-1.5 text-xs font-black uppercase tracking-widest inline-flex items-center gap-1.5"
+                      id="preview-download-btn"
+                      title="Direct Download with Text Layer"
+                    >
+                      <ToolIcon name="Download" size={13} />
+                      <span>Download PDF</span>
+                    </button>
+                    <button
+                      onClick={() => setShowPreview(false)}
+                      className="neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest ml-1 inline-flex items-center gap-1"
+                      id="preview-close-btn"
+                    >
+                      <ToolIcon name="X" size={13} />
+                      <span>Close</span>
+                    </button>
+                  </div>
+                </div>
+                {/* iframe preview */}
+                <iframe
+                  ref={previewIframeRef}
+                  srcDoc={previewHtml}
+                  className="flex-1 w-full border-0"
+                  title="PDF Preview"
+                  sandbox="allow-same-origin"
+                />
+              </div>
+            </div>
+          )}
       </div>
-
-      {/* ---- Preview Modal ---- */}
-      {showPreview && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowPreview(false); }}
-        >
-          <div className="relative w-full max-w-4xl h-[85vh] flex flex-col neo-panel bg-[var(--bg-panel)] overflow-hidden">
-            {/* Modal header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b-4 border-[var(--border-main)] bg-[var(--bg-panel-muted)]">
-              <div className="flex items-center gap-4">
-                <h3 className="text-base font-black uppercase tracking-widest">PDF Preview</h3>
-                <span className="text-xs font-bold uppercase tracking-widest text-[var(--text-soft)]">
-                  {THEME_META[theme].emoji} {theme} · {PAPER_SIZES[paperSize].label}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleNativePrint}
-                  disabled={isGenerating}
-                  className="neo-button px-3.5 py-1.5 text-xs font-black uppercase tracking-widest bg-[var(--accent)] text-black border-4 border-[var(--border-main)] shadow-[3px_3px_0_0_var(--border-main)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border-main)] transition-all"
-                  id="preview-print-btn"
-                  title="Print to Vector PDF"
-                >
-                  🖨️ Print PDF (Recommended)
-                </button>
-                <button
-                  onClick={handleGeneratePdf}
-                  disabled={isGenerating}
-                  className="neo-button neo-button-theme px-3.5 py-1.5 text-xs font-black uppercase tracking-widest"
-                  id="preview-download-btn"
-                  title="Direct Download with Text Layer"
-                >
-                  ⬇️ Download PDF
-                </button>
-                <button
-                  onClick={() => setShowPreview(false)}
-                  className="neo-button neo-button-theme px-3 py-1.5 text-xs font-black uppercase tracking-widest ml-2"
-                  id="preview-close-btn"
-                >
-                  ✕ Close
-                </button>
-              </div>
-            </div>
-            {/* iframe preview */}
-            <iframe
-              ref={previewIframeRef}
-              srcDoc={previewHtml}
-              className="flex-1 w-full border-0"
-              title="PDF Preview"
-              sandbox="allow-same-origin"
-            />
-          </div>
-        </div>
-      )}
-    </div>
+    </ToolPageShell>
   );
 }

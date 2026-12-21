@@ -1,13 +1,38 @@
 "use client";
 
 import { useState, useCallback, useRef, useMemo } from "react";
-import Link from "next/link";
 import { useWebMCP } from "@/hooks/useWebMCP";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { formatFileSize } from "@/lib/formatters";
 import { canvasToBytes, withPdfDocument } from "@/lib/pdfWorker";
-import ThemeToggle from "@/components/ThemeToggle";
-import Footer from "@/components/Footer";
+import ToolPageShell from "@/components/ToolPageShell";
+import ToolIcon from "@/components/ui/ToolIcon";
+
+const HOW_IT_WORKS = [
+  "Drop or select an unencrypted PDF file to inspect its page count and original file size locally.",
+  "Pick Low, Medium (Recommended), or High compression, or drag the power slider to preview the estimated output size.",
+  "Click Compress PDF Now to re-render each page at the chosen DPI and JPEG quality and repackage it with pdf-lib.",
+  "Compare original vs. compressed sizes, customize the output filename if desired, and download directly.",
+];
+
+const FAQS = [
+  {
+    question: "Does PDF compression upload my document anywhere?",
+    answer:
+      "No. Every page is rendered to an in-memory HTML5 canvas and rebuilt with pdf-lib right inside your browser. Zero bytes are uploaded.",
+  },
+  {
+    question: "What happens to selectable text when I compress a PDF?",
+    answer:
+      "Because this compressor rasterizes each page to an optimized JPEG image to guarantee predictable size reduction, text becomes part of the page image. Choose Low or Medium presets to keep text crisp for reading and printing.",
+  },
+  {
+    question: "Why won't my PDF load?",
+    answer:
+      "Password-protected or encrypted PDFs cannot be parsed in the browser without unlocking them first. Remove the password and try again.",
+  },
+];
 
 export default function CompressPdfClient() {
   const [file, setFile] = useState<File | null>(null);
@@ -126,6 +151,10 @@ export default function CompressPdfClient() {
     }
   }, [file, compressionLevel, replaceUrl, revokeUrl]);
 
+  useHandoffFiles((files) => {
+    if (files[0]) void handleFileSelect(files[0]);
+  });
+
   // ── WebMCP Tool Registration ──────────────────────────────────────────────
   useWebMCP(useMemo(() => [
     {
@@ -187,29 +216,36 @@ export default function CompressPdfClient() {
     },
   ], [file, pageCount, isProcessing, compressPdf, handleFileSelect]));
 
+  const toolState = error
+    ? "error"
+    : isProcessing
+    ? "processing"
+    : resultStats || file
+    ? "ready"
+    : "idle";
+
+  const statusText = error
+    ? error
+    : isProcessing
+    ? statusMsg || "Compressing PDF..."
+    : resultStats
+    ? `Compressed: ${formatFileSize(resultStats.originalBytes)} → ${formatFileSize(resultStats.compressedBytes)} (-${Math.max(0, Math.round((1 - resultStats.compressedBytes / resultStats.originalBytes) * 100))}%)`
+    : file
+    ? `Loaded: ${file.name} (${formatFileSize(file.size)}${pageCount !== null ? ` · ${pageCount} page${pageCount === 1 ? "" : "s"}` : ""}) · Target: ~${formatFileSize(estimatedSizeBytes)}`
+    : "Ready for input — upload a PDF document";
+
   return (
-    <div className="subtle-pattern min-h-screen">
-      <div className="mx-auto flex w-full max-w-7xl flex-col px-6 pb-10 pt-8 md:px-10 md:pt-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/workplaceutilities" className="bauhaus-back-link" aria-label="Return to Workplace Utilities Hub">
-            <span aria-hidden="true">←</span> Workplace Utilities
-          </Link>
-          <ThemeToggle />
-        </div>
-
-        <main className="flex flex-1 flex-col items-center" id="main-content">
-          <div className="mb-10 text-center max-w-3xl">
-            <div className="inline-block border-4 border-black bg-[#F4D35E] px-4 py-1 text-black text-sm font-black uppercase shadow-[4px_4px_0_0_#000] mb-4">
-              Enterprise Document Optimizer
-            </div>
-            <h1 className="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-none text-[var(--text-main)] mb-4">
-              Compress PDF
-            </h1>
-            <p className="text-lg font-bold text-[var(--text-soft)]">
-              Shrink PDF file size in browser memory with interactive quality controls and real-time size reduction estimates.
-            </p>
-          </div>
-
+    <ToolPageShell
+      toolId="compress-pdf"
+      title="Compress PDF"
+      highlightWord="Compress"
+      subtitle="Shrink PDF file size in browser memory with interactive quality controls, presets, and real-time size reduction estimates."
+      statusText={statusText}
+      toolState={toolState}
+      howItWorks={HOW_IT_WORKS}
+      faqs={FAQS}
+    >
+      <div className="flex w-full flex-col items-center">
           <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel)] p-4 sm:p-6 mb-6">
             {!file ? (
               <div
@@ -231,7 +267,9 @@ export default function CompressPdfClient() {
                   id="compress-pdf-file-input"
                   aria-label="Select PDF File to Compress"
                 />
-                <span className="text-5xl mb-3" aria-hidden="true">📦</span>
+                <span className="mb-3 text-[var(--text-main)]" aria-hidden="true">
+                  <ToolIcon name="Upload" size={42} />
+                </span>
                 <h2 className="text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1">
                   Upload PDF File to Compress
                 </h2>
@@ -254,7 +292,9 @@ export default function CompressPdfClient() {
                   id="compress-pdf-file-input-compact"
                 />
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-2xl flex-shrink-0" aria-hidden="true">📦</span>
+                  <span className="text-[var(--text-main)] flex-shrink-0" aria-hidden="true">
+                    <ToolIcon name="FileText" size={24} />
+                  </span>
                   <div className="min-w-0">
                     <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-[var(--text-main)] truncate">
                       {file.name}
@@ -275,20 +315,22 @@ export default function CompressPdfClient() {
             )}
 
             {isProcessing && (
-              <div className="mt-3 border-3 border-black bg-[var(--bg-page)] p-3 text-center font-black uppercase text-xs" role="status">
-                ⏳ {statusMsg}
+              <div className="mt-3 border-3 border-black bg-[var(--bg-page)] p-3 text-center font-black uppercase text-xs flex items-center justify-center gap-2" role="status">
+                <ToolIcon name="Clock" size={14} />
+                <span>{statusMsg}</span>
               </div>
             )}
 
             {error && (
-              <div className="mt-3 border-3 border-black bg-[#E63946] text-white p-3 font-bold text-xs" role="alert">
-                ⚠️ {error}
+              <div className="mt-3 border-3 border-black bg-[#E63946] text-white p-3 font-bold text-xs flex items-center gap-2" role="alert">
+                <ToolIcon name="X" size={14} />
+                <span>{error}</span>
               </div>
             )}
           </div>
 
           {file && (
-            <div className="w-full max-w-4xl flex flex-col gap-6 mb-12">
+            <div className="w-full max-w-4xl flex flex-col gap-6 mb-4">
               {/* ── Main CTA Row: Compress PDF Now ── */}
               <div className="neo-panel bg-[var(--bg-panel)] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
                 <div>
@@ -303,16 +345,17 @@ export default function CompressPdfClient() {
                   onClick={compressPdf}
                   disabled={isProcessing}
                   aria-label="Execute PDF file compression"
-                  className="neo-button bg-[#F4D35E] text-black font-black uppercase px-8 py-3.5 text-base sm:text-lg flex-shrink-0 w-full sm:w-auto"
+                  className="neo-button bg-[#F4D35E] text-black font-black uppercase px-8 py-3.5 text-base sm:text-lg flex-shrink-0 w-full sm:w-auto inline-flex items-center justify-center gap-2"
                 >
-                  ⚡ Compress PDF Now
+                  <ToolIcon name="Zap" size={18} />
+                  <span>Compress PDF Now</span>
                 </button>
               </div>
 
               {resultStats && (
                 <div className="neo-panel bg-[var(--bg-panel)] border-4 border-black p-6 animate-fadeIn" role="status">
                   <div className="border-3 border-black bg-[#2A9D8F] text-white p-3 text-center mb-5 flex items-center justify-center gap-2">
-                    <span className="text-2xl" aria-hidden="true">🎉</span>
+                    <ToolIcon name="Check" size={20} />
                     <h4 className="text-lg font-black uppercase tracking-tight text-white">
                       Compression Complete!
                     </h4>
@@ -344,7 +387,9 @@ export default function CompressPdfClient() {
                       Export Filename &amp; Path:
                     </label>
                     <div className="flex items-center gap-2">
-                      <span className="text-xl flex-shrink-0" aria-hidden="true">📄</span>
+                      <span className="text-[var(--text-main)] flex-shrink-0" aria-hidden="true">
+                        <ToolIcon name="FileText" size={18} />
+                      </span>
                       <input
                         type="text"
                         id="export-pdf-filename"
@@ -364,7 +409,8 @@ export default function CompressPdfClient() {
                       download={exportFileName || `Compressed_${file.name}`}
                       className="neo-button bg-[#F4D35E] text-black font-black uppercase px-8 py-3 text-base inline-flex items-center justify-center gap-2 w-full sm:w-auto"
                     >
-                      <span>📥</span> Download Compressed PDF
+                      <ToolIcon name="Download" size={18} />
+                      <span>Download Compressed PDF</span>
                     </a>
                   </div>
                 </div>
@@ -440,14 +486,7 @@ export default function CompressPdfClient() {
               </div>
             </div>
           )}
-
-          <div className="w-full max-w-4xl neo-panel bg-[var(--bg-panel-muted)] p-6 text-center text-xs font-bold uppercase tracking-wider text-[var(--text-soft)] mb-12">
-            🔒 <strong>Enterprise Security &amp; Privacy:</strong> PDF size reduction executes locally inside browser memory. Zero server uploads.
-          </div>
-        </main>
-
-        <Footer />
       </div>
-    </div>
+    </ToolPageShell>
   );
 }

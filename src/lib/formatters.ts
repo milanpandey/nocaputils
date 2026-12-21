@@ -32,6 +32,18 @@ export function formatTimeTenths(seconds: number): string {
 }
 
 /**
+ * Format seconds as MM:SS.cc (e.g. "01:05.33") so 1/30s frame steps are visible.
+ */
+export function formatTimeHundredths(seconds: number): string {
+  if (!Number.isFinite(seconds)) return "00:00.00";
+  const safe = Math.max(seconds, 0);
+  const m = Math.floor(safe / 60);
+  const s = Math.floor(safe % 60);
+  const c = Math.floor(Math.round((safe % 1) * 100)) % 100;
+  return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}.${c.toString().padStart(2, "0")}`;
+}
+
+/**
  * Format seconds as MM:SS.mmm (e.g. "01:05.042").
  */
 export function formatTimeMillis(seconds: number): string {

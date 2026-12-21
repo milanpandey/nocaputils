@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import {
   attachFFmpegProgress,
   cleanupFFmpegFiles,
@@ -55,6 +56,17 @@ export default function AudioToMp4Panel() {
       alert("Please upload a valid image file.");
     }
   };
+
+  useHandoffFiles((files) => {
+    for (const file of files) {
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      if (file.type.startsWith("audio/") || ["mp3", "wav", "ogg", "m4a", "flac", "aac"].includes(ext)) {
+        handleAudioFile(file);
+      } else if (file.type.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "avif", "gif", "bmp"].includes(ext)) {
+        handleImageFile(file);
+      }
+    }
+  });
 
   const handleConvert = async () => {
     if (!audioFile) return;

@@ -9,6 +9,7 @@ import {
   type OfflineAudioEffects,
 } from "./useAudioEffectsEngine";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { formatClockTime } from "@/lib/formatters";
 
 /* ── Constants & presets ── */
@@ -223,7 +224,8 @@ export default function AudioEffectsPanel() {
   }, [engine.isPlaying, engine]);
 
   const handleFile = useCallback((file: File) => {
-    if (!file.type.startsWith("audio/")) {
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (!file.type.startsWith("audio/") && !["mp3", "wav", "ogg", "m4a", "flac", "aac"].includes(ext)) {
       setErrorMsg("Please upload an audio file (MP3, WAV, OGG, FLAC, etc.)");
       return;
     }
@@ -234,6 +236,10 @@ export default function AudioEffectsPanel() {
     setAudioFile(file);
     selectPreset("none");
   }, [revokeUrl, selectPreset]);
+
+  useHandoffFiles((files) => {
+    if (files[0]) handleFile(files[0]);
+  });
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();

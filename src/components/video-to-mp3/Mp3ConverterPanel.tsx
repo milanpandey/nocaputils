@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
+import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import {
   attachFFmpegProgress,
   cleanupFFmpegFiles,
@@ -25,7 +26,8 @@ export default function Mp3ConverterPanel() {
   const { replaceUrl, revokeUrl } = useTrackedObjectUrls();
 
   const handleFile = (file: File) => {
-    if (file.type.startsWith("video/")) {
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (file.type.startsWith("video/") || ["mp4", "webm", "mov", "mkv", "avi", "m4v"].includes(ext)) {
       const url = replaceUrl("source", URL.createObjectURL(file));
       revokeUrl("result");
       setVideoSrc(url);
@@ -38,6 +40,10 @@ export default function Mp3ConverterPanel() {
       alert("Please upload a valid video file.");
     }
   };
+
+  useHandoffFiles((files) => {
+    if (files[0]) handleFile(files[0]);
+  });
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
