@@ -1,6 +1,5 @@
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
-import { getTripTeaLink } from "@/lib/constants";
 
 export default function Footer() {
   return (
@@ -10,12 +9,12 @@ export default function Footer() {
           <div className="flex items-center gap-3 text-xs font-bold">
             <span className="text-[var(--text-soft)]">A project by</span>
             <a
-              href={getTripTeaLink("footer")}
+              href="https://indieorch.dev/"
               target="_blank"
               rel="noopener noreferrer"
               className="border-2 border-[var(--border-main)] bg-[var(--color-accent)] px-2.5 py-0.5 text-xs font-black text-[var(--color-accent-ink)] hover:underline"
             >
-              TripTea
+              indieorch.dev
             </a>
           </div>
           <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-[var(--text-soft)]">

@@ -201,58 +201,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ── Popular Tools (Brutal Shared-Rule Index Table) ── */}
-        <section id="popular" className="mb-16 w-full max-w-6xl">
-          <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-            <h2 className="text-3xl font-black uppercase tracking-[-0.04em] text-[var(--text-main)] sm:text-4xl">
-              Popular tools
-            </h2>
-            <Link
-              href="/tools"
-              className="inline-flex items-center gap-1 text-sm font-bold underline hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-ink)]"
-            >
-              <span>Full catalog</span>
-              <ToolIcon name="ArrowUpRight" size={14} />
-            </Link>
-          </div>
-
-          <div className="brutal-index">
-            {POPULAR_TOOLS.map((tool, index) => {
-              const catMeta = CATEGORIES.find((c) => c.key === tool.category);
-              return (
-                <Link
-                  key={tool.id}
-                  href={tool.href}
-                  className="brutal-index-row"
-                  id={`popular-${tool.id}`}
-                >
-                  <span className="brutal-index-num text-sm font-black tabular-nums opacity-60">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span
-                    className="flex h-9 w-9 items-center justify-center border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] text-[var(--text-main)]"
-                    style={{ borderLeftWidth: 4, borderLeftColor: catMeta?.color ?? "var(--color-accent)" }}
-                  >
-                    <ToolIcon name={tool.icon} size={16} />
-                  </span>
-                  <span className="truncate text-sm font-bold sm:text-base">
-                    {tool.name}
-                  </span>
-                  <span className="brutal-index-desc truncate text-sm text-[var(--text-soft)]">
-                    {tool.description}
-                  </span>
-                  <span className="inline-flex items-center gap-2 text-xs font-bold whitespace-nowrap">
-                    <span className="hidden sm:inline brutal-index-muted text-[var(--text-soft)]">
-                      {catMeta?.shortLabel}
-                    </span>
-                    <ToolIcon name="ArrowUpRight" size={15} />
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
         {/* ── Featured Desktop App: PII Shield ── */}
         <section className="neo-panel mb-16 grid w-full max-w-6xl grid-cols-1 gap-8 p-6 md:p-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="flex flex-col justify-center">
@@ -312,6 +260,58 @@ export default function Home() {
                 <span>Tauri v2 + local AI</span>
               </div>
             </Link>
+          </div>
+        </section>
+
+        {/* ── Popular Tools (Brutal Shared-Rule Index Table) ── */}
+        <section id="popular" className="mb-16 w-full max-w-6xl">
+          <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+            <h2 className="text-3xl font-black uppercase tracking-[-0.04em] text-[var(--text-main)] sm:text-4xl">
+              Popular tools
+            </h2>
+            <Link
+              href="/tools"
+              className="inline-flex items-center gap-1 text-sm font-bold underline hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-ink)]"
+            >
+              <span>Full catalog</span>
+              <ToolIcon name="ArrowUpRight" size={14} />
+            </Link>
+          </div>
+
+          <div className="brutal-index">
+            {POPULAR_TOOLS.map((tool, index) => {
+              const catMeta = CATEGORIES.find((c) => c.key === tool.category);
+              return (
+                <Link
+                  key={tool.id}
+                  href={tool.href}
+                  className="brutal-index-row"
+                  id={`popular-${tool.id}`}
+                >
+                  <span className="brutal-index-num text-sm font-black tabular-nums opacity-60">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    className="flex h-9 w-9 items-center justify-center border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] text-[var(--text-main)]"
+                    style={{ borderLeftWidth: 4, borderLeftColor: catMeta?.color ?? "var(--color-accent)" }}
+                  >
+                    <ToolIcon name={tool.icon} size={16} />
+                  </span>
+                  <span className="truncate text-sm font-bold sm:text-base">
+                    {tool.name}
+                  </span>
+                  <span className="brutal-index-desc truncate text-sm text-[var(--text-soft)]">
+                    {tool.description}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-xs font-bold whitespace-nowrap">
+                    <span className="hidden sm:inline brutal-index-muted text-[var(--text-soft)]">
+                      {catMeta?.shortLabel}
+                    </span>
+                    <ToolIcon name="ArrowUpRight" size={15} />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
 
