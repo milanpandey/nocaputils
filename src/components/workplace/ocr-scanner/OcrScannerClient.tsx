@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { triggerBlobDownload } from "@/lib/download";
 import { formatFileSize } from "@/lib/formatters";
@@ -410,7 +411,7 @@ export default function OcrScannerClient() {
                 if (e.target.files?.length) handleFiles(Array.from(e.target.files));
               }}
             />
-            <ToolIcon name="ScanText" size={30} className="mb-3" />
+            <UploadIconButton as="span" className="mb-3" />
             <p className="text-base font-bold text-[var(--text-main)]">
               {file ? file.name : "Drop image or PDF, or paste screenshot"}
             </p>

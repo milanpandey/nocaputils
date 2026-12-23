@@ -18,6 +18,7 @@ import {
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { withPdfDocument, canvasToBytes } from "@/lib/pdfWorker";
 import { triggerBlobDownload } from "@/lib/download";
 import { formatFileSize } from "@/lib/formatters";
@@ -490,7 +491,7 @@ export default function PdfToWordClient() {
             id="pdf-word-file-input"
             aria-label="Select PDF file"
           />
-          <ToolIcon name="FileText" size={36} className="mb-4" />
+          <UploadIconButton as="span" className="mb-4" />
           <h2 className="text-xl font-bold text-[var(--text-main)]">
             {file ? file.name : "Select or drop PDF file"}
           </h2>

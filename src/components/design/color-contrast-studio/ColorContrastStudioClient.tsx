@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 const noopSubscribe = () => () => {};
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { useWebMCP } from "@/hooks/useWebMCP";
 import { createAgentFileLoadTool } from "@/lib/agentFileHelper";
@@ -160,6 +161,7 @@ export default function ColorContrastStudioClient() {
   const [sourceImgUrl, setSourceImgUrl] = useState<string | null>(null);
   const [sourceCanvas, setSourceCanvas] = useState<HTMLCanvasElement | null>(null);
   const simCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const paletteInputRef = useRef<HTMLInputElement | null>(null);
   const [cvdMode, setCvdMode] = useState<CvdMode>("deuteranopia");
   const [simHasImage, setSimHasImage] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -1075,19 +1077,24 @@ export default function ColorContrastStudioClient() {
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={onDrop}
-              className="neo-dropzone mt-4 flex flex-col items-center justify-center gap-2 p-6 text-center"
+              className="neo-dropzone mt-4 flex flex-col items-center justify-center gap-3 p-6 text-center"
             >
-              <ToolIcon name="Upload" size={20} />
+              <UploadIconButton
+                onClick={() => paletteInputRef.current?.click()}
+                ariaLabel="Choose image for palette extraction"
+              />
               <p className="text-sm font-bold">Drop any PNG, JPEG, WebP, or GIF here</p>
-              <label className="cursor-pointer border-2 border-[var(--border-main)] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-bold text-[var(--color-accent-ink)]">
+              <label className="neo-button cursor-pointer bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-accent-ink)]">
                 Choose image
                 <input
+                  ref={paletteInputRef}
                   type="file"
                   accept="image/*"
                   className="sr-only"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) void loadImageFile(f);
+                    e.target.value = "";
                   }}
                 />
               </label>

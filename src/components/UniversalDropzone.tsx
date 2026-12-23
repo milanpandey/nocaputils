@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { getToolsForFile, type FileFormatTag, type ToolEntry } from "@/lib/toolRegistry";
 import { stageHandoffFiles } from "@/lib/fileHandoff";
 import { formatFileSize } from "@/lib/formatters";
@@ -140,9 +141,10 @@ export default function UniversalDropzone() {
 
         {files.length === 0 ? (
           <div className="flex flex-col items-center gap-4 text-center">
-            <div className="flex h-12 w-12 items-center justify-center border-[3px] border-[var(--border-main)] bg-[var(--color-accent)] text-[var(--color-accent-ink)]">
-              <ToolIcon name="Upload" size={22} />
-            </div>
+            <UploadIconButton
+              onClick={() => inputRef.current?.click()}
+              ariaLabel="Choose file"
+            />
             <div>
               <p className="text-lg font-extrabold tracking-[-0.02em] text-[var(--text-main)]">
                 Drop any file, click to pick, or press Ctrl/⌘+V to paste

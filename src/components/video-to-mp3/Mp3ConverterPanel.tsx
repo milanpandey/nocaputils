@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import {
   attachFFmpegProgress,
   cleanupFFmpegFiles,
@@ -122,7 +123,7 @@ export default function Mp3ConverterPanel() {
             className="hidden"
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
           />
-          <div className="text-6xl mb-4">🎬</div>
+          <UploadIconButton as="span" className="mb-4" />
           <span className="text-3xl font-black uppercase tracking-tighter text-[var(--text-main)]">Drop Video to Strip Audio</span>
           <span className="text-sm font-bold mt-2 uppercase tracking-widest text-[var(--text-soft)]">or click to browse</span>
         </div>

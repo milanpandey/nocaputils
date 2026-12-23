@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import jsQR from "jsqr";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { triggerBlobDownload } from "@/lib/download";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { useWebMCP } from "@/hooks/useWebMCP";
@@ -659,7 +660,7 @@ export default function QrBarcodeStudioClient() {
               className="neo-dropzone flex min-h-[200px] cursor-pointer flex-col items-center justify-center p-6 text-center"
             >
               <input ref={scanFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void scanFile(e.target.files[0])} />
-              <ToolIcon name="Upload" size={28} className="mb-2" />
+              <UploadIconButton as="span" className="mb-3" />
               <p className="text-sm font-bold">Drop a QR image or press Cmd/Ctrl+V to paste</p>
               <p className="mt-1 text-xs text-[var(--text-soft)]">Uses native BarcodeDetector + jsQR fallback</p>
             </div>

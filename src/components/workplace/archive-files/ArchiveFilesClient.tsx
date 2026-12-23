@@ -7,6 +7,7 @@ import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { formatFileSize } from "@/lib/formatters";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import JSZip from "jszip";
 
 const HOW_IT_WORKS = [
@@ -290,9 +291,11 @@ export default function ArchiveFilesClient() {
                 id="archive-files-input"
                 aria-label="Select Files to Archive"
               />
-              <span className={`${fileItems.length > 0 ? "mb-2" : "mb-3"} text-[var(--text-main)]`} aria-hidden="true">
-                <ToolIcon name="Archive" size={fileItems.length > 0 ? 28 : 42} />
-              </span>
+              <UploadIconButton
+                as="span"
+                size={fileItems.length > 0 ? "sm" : "md"}
+                className={fileItems.length > 0 ? "mb-2" : "mb-3"}
+              />
               <h2 className={fileItems.length > 0 ? "text-base font-black uppercase text-[var(--text-main)] mb-0.5" : "text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1"}>
                 {fileItems.length > 0 ? `Archive Queue (${fileItems.length}/10 Files Uploaded)` : "Upload Files to Archive (Up to 10 Files)"}
               </h2>

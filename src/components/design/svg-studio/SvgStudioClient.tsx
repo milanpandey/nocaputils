@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { useWebMCP } from "@/hooks/useWebMCP";
 import { createAgentFileLoadTool } from "@/lib/agentFileHelper";
@@ -48,6 +49,7 @@ const FAQS = [
 ];
 
 export default function SvgStudioClient() {
+  const svgInputRef = useRef<HTMLInputElement | null>(null);
   const [sourceSvg, setSourceSvg] = useState(SAMPLE_SVG);
   const [fileName, setFileName] = useState("sample-badge.svg");
   const [opts, setOpts] = useState<SvgOptimizeOptions>(DEFAULT_OPTIMIZE_OPTIONS);
@@ -203,19 +205,25 @@ export default function SvgStudioClient() {
         }}
         className="neo-dropzone flex flex-wrap items-center justify-between gap-3 px-4 py-3"
       >
-        <div className="flex items-center gap-2.5 text-sm font-bold">
-          <ToolIcon name="Upload" size={16} />
+        <div className="flex items-center gap-3 text-sm font-bold">
+          <UploadIconButton
+            size="sm"
+            onClick={() => svgInputRef.current?.click()}
+            ariaLabel="Open SVG file"
+          />
           <span>Drop an SVG file here, paste XML below, or pick from disk</span>
         </div>
-        <label className="cursor-pointer border-2 border-[var(--border-main)] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-bold text-[var(--color-accent-ink)]">
+        <label className="neo-button cursor-pointer bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-accent-ink)]">
           Open SVG
           <input
+            ref={svgInputRef}
             type="file"
             accept=".svg,image/svg+xml"
             className="sr-only"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void loadFile(f);
+              e.target.value = "";
             }}
           />
         </label>

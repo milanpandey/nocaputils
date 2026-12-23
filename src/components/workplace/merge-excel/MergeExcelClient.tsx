@@ -7,6 +7,7 @@ import { formatFileSize } from "@/lib/formatters";
 import { triggerBlobDownload } from "@/lib/download";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import * as XLSX from "xlsx";
 
 const HOW_IT_WORKS = [
@@ -312,9 +313,7 @@ export default function MergeExcelClient() {
                 id="merge-excel-input"
                 aria-label="Select Excel or CSV files"
               />
-              <span className="mb-3 text-[var(--text-main)]" aria-hidden="true">
-                <ToolIcon name="FileSpreadsheet" size={42} />
-              </span>
+              <UploadIconButton as="span" className="mb-3" />
               <h2 className="text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1">
                 Upload Excel / CSV Files to Merge (Up to 5)
               </h2>

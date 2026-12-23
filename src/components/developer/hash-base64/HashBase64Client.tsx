@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "next/navigation";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { useWebMCP } from "@/hooks/useWebMCP";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { createAgentFileLoadTool } from "@/lib/agentFileHelper";
@@ -520,7 +521,7 @@ function HashBase64Inner() {
             }}
             className="neo-dropzone flex cursor-pointer flex-col items-center justify-center gap-2 px-6 py-10 text-center"
           >
-            <ToolIcon name="FileCheck" size={28} />
+            <UploadIconButton as="span" className="mb-2" />
             <span className="text-sm font-bold">
               {hashingFile
                 ? "Computing SHA-1/256/384/512 checksums..."

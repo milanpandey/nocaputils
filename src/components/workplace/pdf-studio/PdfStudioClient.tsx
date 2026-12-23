@@ -6,6 +6,7 @@ import { PDFDocument, PDFName, StandardFonts, degrees, rgb } from "pdf-lib";
 import JSZip from "jszip";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { triggerBlobDownload } from "@/lib/download";
 import { formatFileSize } from "@/lib/formatters";
@@ -844,7 +845,7 @@ export default function PdfStudioClient() {
             }}
           />
           <div className="flex items-center gap-3 min-w-0">
-            <ToolIcon name="FileStack" size={22} className="shrink-0" />
+            <UploadIconButton as="span" size="sm" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-[var(--text-main)]">
                 {pdfFile ? pdfFile.name : "Drop or choose a PDF document"}
@@ -894,7 +895,7 @@ export default function PdfStudioClient() {
                   if (e.target.files?.length) addImageFiles(Array.from(e.target.files));
                 }}
               />
-              <ToolIcon name="Upload" size={26} className="mb-2" />
+              <UploadIconButton as="span" className="mb-3" />
               <p className="text-sm font-bold">Drop PNG, JPG, or WebP images (multiple allowed)</p>
               <p className="text-xs text-[var(--text-soft)]">Click to add more files in sequence</p>
             </div>

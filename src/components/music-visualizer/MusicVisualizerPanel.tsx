@@ -17,6 +17,7 @@ import {
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { formatClockTime } from "@/lib/formatters";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import {
   cleanupFFmpegFiles,
   execFFmpeg,
@@ -716,7 +717,7 @@ export default function MusicVisualizerPanel() {
             className="hidden"
             onChange={(e) => e.target.files?.[0] && setAudioFile(e.target.files[0])}
           />
-          <div className="text-6xl mb-4">🎵</div>
+          <UploadIconButton as="span" className="mb-4" />
           <span className="text-3xl font-black uppercase tracking-tighter text-[var(--text-main)]">
             Drop Audio Track Here
           </span>

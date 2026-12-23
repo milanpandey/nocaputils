@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { triggerBlobDownload } from "@/lib/download";
 import { formatFileSize } from "@/lib/formatters";
@@ -562,7 +563,7 @@ export default function EncryptionVaultClient() {
                   if (e.target.files?.length) loadFiles(Array.from(e.target.files));
                 }}
               />
-              <ToolIcon name={action === "encrypt" ? "Upload" : "Lock"} size={32} className="mb-3" />
+              <UploadIconButton as="span" className="mb-3" />
               <p className="text-lg font-bold text-[var(--text-main)]">
                 {file ? file.name : action === "encrypt" ? "Drop any file to encrypt" : "Drop a .ncap vault to decrypt"}
               </p>

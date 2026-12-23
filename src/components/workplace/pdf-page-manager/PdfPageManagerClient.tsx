@@ -7,6 +7,7 @@ import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 
 const HOW_IT_WORKS = [
   "Drop or choose any unencrypted PDF to render visual thumbnail previews for every page via PDF.js.",
@@ -309,9 +310,7 @@ export default function PdfPageManagerClient() {
                 id="pdf-page-manager-file-input"
                 aria-label="Select PDF File"
               />
-              <span className="mb-4 text-[var(--text-main)]" aria-hidden="true">
-                <ToolIcon name="FolderKanban" size={44} />
-              </span>
+              <UploadIconButton as="span" className="mb-4" />
               <h2 className="text-2xl font-black uppercase tracking-tight text-[var(--text-main)] mb-2">
                 {file ? file.name : "Select or Drop a PDF File"}
               </h2>

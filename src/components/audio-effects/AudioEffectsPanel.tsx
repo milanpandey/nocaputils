@@ -11,6 +11,7 @@ import {
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
 import { formatClockTime } from "@/lib/formatters";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 
 /* ── Constants & presets ── */
 
@@ -298,7 +299,7 @@ export default function AudioEffectsPanel() {
       <div className="neo-panel bg-[var(--bg-panel)] p-8" onDrop={handleDrop} onDragOver={(e) => e.preventDefault()}>
         {!audioFile ? (
           <label className="flex flex-col items-center gap-4 cursor-pointer py-12">
-            <div className="text-6xl">🎧</div>
+            <UploadIconButton as="span" />
             <p className="text-xl font-black uppercase tracking-widest text-[var(--text-main)]">Drop your audio file here</p>
             <p className="text-sm text-[var(--text-soft)] uppercase tracking-wider font-bold">MP3 · WAV · OGG · FLAC · M4A</p>
             <input type="file" accept="audio/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} />

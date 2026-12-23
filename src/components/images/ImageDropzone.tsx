@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 
 interface ImageDropzoneProps {
   onFiles: (files: File[]) => void;
@@ -75,9 +76,10 @@ export default function ImageDropzone({
         }}
         className="sr-only"
       />
-      <div className="flex h-12 w-12 items-center justify-center border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] text-[var(--text-main)]">
-        <ToolIcon name="Upload" size={22} />
-      </div>
+      <UploadIconButton
+        onClick={() => inputRef.current?.click()}
+        ariaLabel={multiple ? "Select images" : "Select image"}
+      />
       <div>
         <p className="text-sm font-bold text-[var(--text-main)] sm:text-base">{label}</p>
         <p className="mt-1 text-xs font-medium text-[var(--text-soft)]">{hint}</p>

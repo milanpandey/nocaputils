@@ -8,6 +8,7 @@ import { formatFileSize } from "@/lib/formatters";
 import { canvasToBytes, withPdfDocument } from "@/lib/pdfWorker";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 
 const HOW_IT_WORKS = [
   "Drop or select an unencrypted PDF file to inspect its page count and original file size locally.",
@@ -267,9 +268,7 @@ export default function CompressPdfClient() {
                   id="compress-pdf-file-input"
                   aria-label="Select PDF File to Compress"
                 />
-                <span className="mb-3 text-[var(--text-main)]" aria-hidden="true">
-                  <ToolIcon name="Upload" size={42} />
-                </span>
+                <UploadIconButton as="span" className="mb-3" />
                 <h2 className="text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1">
                   Upload PDF File to Compress
                 </h2>

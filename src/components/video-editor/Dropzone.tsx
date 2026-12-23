@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 
 type DropzoneProps = {
   onFiles: (files: FileList | null) => void;
@@ -39,9 +40,11 @@ export default function Dropzone({ onFiles }: DropzoneProps) {
         onChange={(e) => onFiles(e.target.files)}
       />
 
-      <div className="flex h-20 w-20 items-center justify-center border-4 border-[var(--border-main)] bg-[var(--bg-panel)] text-3xl shadow-[4px_4px_0_0_var(--border-main)]">
-        ⇧
-      </div>
+      <UploadIconButton
+        size="lg"
+        onClick={() => inputRef.current?.click()}
+        ariaLabel="Choose video file"
+      />
 
       <h2 className="mt-8 text-3xl font-black uppercase tracking-tight">
         Select a Video

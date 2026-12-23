@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef } from "react";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { parseReceiptFile, evaluateQAFlags, type ReceiptItem } from "@/lib/workplace/receiptParser";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
@@ -406,9 +407,7 @@ export default function FileBillsClient() {
                 }}
                 className="hidden"
               />
-              <span className="mb-3 text-[var(--text-main)]" aria-hidden="true">
-                <ToolIcon name="Receipt" size={42} />
-              </span>
+              <UploadIconButton as="span" className="mb-3" />
               <h2 className="text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1">
                 Upload Receipts (Up to 10 Images)
               </h2>

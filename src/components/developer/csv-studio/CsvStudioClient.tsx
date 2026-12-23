@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "next/navigation";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import { useWebMCP } from "@/hooks/useWebMCP";
 import { createAgentFileLoadTool } from "@/lib/agentFileHelper";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
@@ -372,8 +373,12 @@ function CsvStudioInner() {
         data-drag-active={dragActive}
         className="neo-dropzone flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
       >
-        <div className="flex items-center gap-2 font-semibold">
-          <ToolIcon name="FileSpreadsheet" size={16} />
+        <div className="flex items-center gap-3 font-semibold">
+          <UploadIconButton
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            ariaLabel="Open CSV or Excel file"
+          />
           <span>
             Drop a <strong>.csv, .tsv, .xlsx, .xls,</strong> or <strong>.json</strong> array file here
             — active: <span className="font-bold">{dataset.sourceName}</span>

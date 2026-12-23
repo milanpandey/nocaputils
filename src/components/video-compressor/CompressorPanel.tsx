@@ -5,6 +5,7 @@ import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import TripTeaBanner from "@/components/TripTeaBanner";
 import { useTrackedObjectUrls } from "@/hooks/useTrackedObjectUrls";
 import { useHandoffFiles } from "@/hooks/useHandoffFiles";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 import {
   attachFFmpegProgress,
   cleanupFFmpegFiles,
@@ -185,6 +186,7 @@ export default function CompressorPanel() {
               if (e.target.files?.[0]) handleFile(e.target.files[0]);
             }}
           />
+          <UploadIconButton as="span" className="mb-4" />
           <span className="text-2xl font-black uppercase mb-2">Drop Video to Squash</span>
           <span className="text-sm font-bold text-[var(--text-soft)]">or click to browse</span>
         </div>

@@ -11,6 +11,7 @@ import {
   getOrCreateFFmpeg,
 } from "@/lib/ffmpeg";
 import { canvasToBytes } from "@/lib/pdfWorker";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 
 export default function AudioToMp4Panel() {
   const [audioSrc, setAudioSrc] = useState<string>("");
@@ -177,7 +178,7 @@ export default function AudioToMp4Panel() {
             className="hidden"
             onChange={(e) => e.target.files?.[0] && handleAudioFile(e.target.files[0])}
           />
-          <div className="text-6xl mb-4">🎵</div>
+          <UploadIconButton as="span" className="mb-4" />
           <span className="text-3xl font-black uppercase tracking-tighter text-[var(--text-main)]">Drop Audio File</span>
           <span className="text-sm font-bold mt-2 uppercase tracking-widest text-[var(--text-soft)]">or click to browse</span>
         </div>
@@ -236,7 +237,7 @@ export default function AudioToMp4Panel() {
                       className="flex flex-col items-center justify-center cursor-pointer w-full h-full"
                       onClick={() => document.getElementById("image-upload")?.click()}
                     >
-                      <span className="text-4xl mb-2">🖼️</span>
+                      <UploadIconButton as="span" size="sm" className="mb-2" />
                       <span className="text-xs font-black uppercase text-white/70">Optional: Drop Image</span>
                     </div>
                   )}

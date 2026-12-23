@@ -9,6 +9,7 @@ import { triggerBlobDownload } from "@/lib/download";
 import { withPdfDocument, canvasToBytes } from "@/lib/pdfWorker";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 
 const HOW_IT_WORKS = [
   "Drop or select up to 5 unencrypted PDF documents to generate first-page thumbnails and inspect page counts.",
@@ -361,9 +362,7 @@ export default function PdfMergeClient() {
                 id="pdf-merge-file-input"
                 aria-label="Select PDF files to merge"
               />
-              <span className="mb-3 text-[var(--text-main)]" aria-hidden="true">
-                <ToolIcon name="Layers" size={42} />
-              </span>
+              <UploadIconButton as="span" className="mb-3" />
               <h2 className="text-xl font-black uppercase tracking-tight text-[var(--text-main)] mb-1">
                 Upload PDFs to Merge (Up to 5 Files)
               </h2>

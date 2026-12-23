@@ -8,6 +8,7 @@ import { triggerBlobDownload } from "@/lib/download";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import ToolPageShell from "@/components/ToolPageShell";
 import ToolIcon from "@/components/ui/ToolIcon";
+import UploadIconButton from "@/components/ui/UploadIconButton";
 
 const HOW_IT_WORKS = [
   "Drop or select any PDF file to extract embedded text, font sizes, bold/italic styles, lists, and table-like column spacing via PDF.js.",
@@ -594,9 +595,13 @@ export default function PdfToMarkdownClient() {
                 onChange={handleFileInput}
                 id="pdf-upload"
               />
-              <div className="mb-4 text-[var(--text-main)]" aria-hidden="true">
-                <ToolIcon name={isProcessing ? "Clock" : "FileCheck"} size={44} />
-              </div>
+              {isProcessing ? (
+                <div className="mb-4 text-[var(--text-main)]" aria-hidden="true">
+                  <ToolIcon name="Clock" size={44} />
+                </div>
+              ) : (
+                <UploadIconButton as="span" className="mb-4" />
+              )}
               {isProcessing ? (
                 <>
                   <span className="text-2xl font-black uppercase tracking-tighter text-[var(--text-main)] text-center">{statusMsg}</span>
