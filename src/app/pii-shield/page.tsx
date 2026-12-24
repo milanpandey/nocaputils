@@ -202,7 +202,7 @@ export default function PiiShieldPage() {
             name: "How does licensing and the Microsoft Store purchase work?",
             acceptedAnswer: {
               "@type": "Answer",
-              text: "PII Shield is distributed securely via the Microsoft Store as a one-time purchase (no recurring monthly subscriptions). A free trial is also available directly in the Microsoft Store so you can evaluate it on your Windows PC before purchasing. Check the Microsoft Store listing for current regional pricing.",
+              text: "PII Shield is distributed securely via the Microsoft Store as a one-time purchase (no recurring monthly subscriptions). Check the Microsoft Store listing for current regional pricing.",
             },
           },
           {

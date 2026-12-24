@@ -116,7 +116,7 @@ export default function PiiShieldClient() {
     },
     {
       q: "How does licensing and the Microsoft Store purchase work?",
-      a: "PII Shield is distributed securely via the Microsoft Store as a one-time purchase (no recurring monthly subscriptions). A free trial is also available directly in the Microsoft Store so you can evaluate it on your Windows PC before purchasing. Check the Microsoft Store listing for current regional pricing.",
+      a: "PII Shield is distributed securely via the Microsoft Store as a one-time purchase (no recurring monthly subscriptions). Check the Microsoft Store listing for current regional pricing.",
     },
     {
       q: "Is PII Shield available for macOS or Linux?",
@@ -261,8 +261,6 @@ export default function PiiShieldClient() {
 
               <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[var(--text-soft)]">
                 <span>One-time purchase</span>
-                <span aria-hidden="true">·</span>
-                <span>Free trial available</span>
                 <span aria-hidden="true">·</span>
                 <span>
                   {detectedOs === "mac" ? "Windows 10 & 11 (macOS coming soon)" : "Windows 10 & 11 (x64)"}
@@ -908,7 +906,7 @@ export default function PiiShieldClient() {
               </div>
 
               <div className="mt-4 text-xs font-bold text-[var(--color-accent-ink)]/80">
-                One-time purchase · Free trial available · Check Microsoft Store for pricing
+                One-time purchase · Check Microsoft Store for pricing
               </div>
             </div>
           </section>
