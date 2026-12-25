@@ -35,6 +35,22 @@ function formatAsMarkdown(pages: PageResult[]): string {
     .join("\n\n---\n\n");
 }
 
+function formatOcrError(err: unknown): string {
+  if (err instanceof Error && err.message.trim()) {
+    return err.message.trim();
+  }
+  if (typeof err === "string" && err.trim()) {
+    return err.trim();
+  }
+  if (err && typeof err === "object" && "message" in err) {
+    const msg = (err as { message?: unknown }).message;
+    if (typeof msg === "string" && msg.trim()) {
+      return msg.trim();
+    }
+  }
+  return "OCR failed to initialize or read the file. Check that the image or PDF is readable and unencrypted, and check the browser console for details.";
+}
+
 function drawSampleReceiptCanvas(): Promise<File> {
   return new Promise((resolve, reject) => {
     const canvas = document.createElement("canvas");
@@ -196,9 +212,22 @@ export default function OcrScannerClient() {
 
       try {
         const { createWorker } = await import("tesseract.js");
-        const worker = await createWorker("eng", 1, {
+        let workerReady = false;
+        let rejectInit: ((err: Error) => void) | null = null;
+        const initFailure = new Promise<never>((_, reject) => {
+          rejectInit = reject;
+        });
+
+        const createWorkerPromise = createWorker("eng", 1, {
           workerPath: "/workers/tesseract/worker.min.js",
           corePath: "/workers/tesseract",
+          workerBlobURL: false,
+          errorHandler: (rawErr) => {
+            const detail = formatOcrError(rawErr);
+            if (!workerReady && rejectInit) {
+              rejectInit(new Error(detail));
+            }
+          },
           logger: (m) => {
             if (m.status === "recognizing text" && typeof m.progress === "number") {
               setProgressPct(Math.max(10, Math.round(m.progress * 100)));
@@ -207,6 +236,14 @@ export default function OcrScannerClient() {
             }
           },
         });
+
+        const worker = await Promise.race([createWorkerPromise, initFailure]).catch(
+          (err) => {
+            createWorkerPromise.then((lateWorker) => lateWorker.terminate()).catch(() => {});
+            throw err;
+          }
+        );
+        workerReady = true;
 
         try {
           const isPdf =
@@ -272,11 +309,8 @@ export default function OcrScannerClient() {
           await worker.terminate();
         }
       } catch (err) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : "OCR failed. Check that the image or PDF is readable and unencrypted.";
-        setError(msg);
+        console.error("Offline OCR failed:", err);
+        setError(formatOcrError(err));
         setStatusText("OCR failed — see notice above.");
       } finally {
         setIsScanning(false);

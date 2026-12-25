@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "sync-workers": "mkdir -p public/workers/tesseract && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/workers/pdf.worker.min.mjs && cp node_modules/tesseract.js/dist/worker.min.js public/workers/tesseract/worker.min.js && cp node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm* node_modules/tesseract.js-core/tesseract-core-lstm.wasm* public/workers/tesseract/",
+    "sync-workers": "mkdir -p public/workers/tesseract && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/workers/pdf.worker.min.mjs && cp node_modules/tesseract.js/dist/worker.min.js public/workers/tesseract/worker.min.js && cp node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js public/workers/tesseract/",
     "lint:design": "node scripts/lint-design.mjs",
     "postinstall": "npm run sync-workers"
   },
