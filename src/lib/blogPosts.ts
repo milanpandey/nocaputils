@@ -1,3 +1,15 @@
+export interface BlogPostCtaLink {
+    label: string;
+    href: string;
+    primary?: boolean;
+}
+
+export interface BlogPostCta {
+    heading: string;
+    description: string;
+    links: BlogPostCtaLink[];
+}
+
 export interface BlogPostItem {
     slug: string;
     title: string;
@@ -6,10 +18,52 @@ export interface BlogPostItem {
     category: "Release" | "Tech" | "Tutorial";
     tags: string[];
     toolPath?: string;
+    cta?: BlogPostCta;
     content: string;
 }
 
 export const BLOG_POSTS: BlogPostItem[] = [
+    // ─── Dec 29, 2026 ────────────────────────────────────────────────────────
+    {
+        slug: "triptea-ai-trip-planner-now-available-on-ios",
+        title: "TripTea AI Trip Planner Is Now Available on iOS",
+        date: "Dec 29, 2026",
+        category: "Release",
+        tags: ["TripTea", "iOS", "Android", "Travel", "AI", "Release"],
+        excerpt: "TripTea, our AI trip planner and itinerary companion, is now live on the Apple App Store alongside Google Play. Plan day-by-day trips in plain language on iPhone and Android.",
+        cta: {
+            heading: "Download TripTea",
+            description: "Plan complete day-by-day itineraries in plain language on iPhone and Android.",
+            links: [
+                {
+                    label: "TripTea on the App Store",
+                    href: "https://apps.apple.com/us/app/triptea-ai-trip-planner/id6850587519",
+                    primary: true,
+                },
+                {
+                    label: "TripTea on Google Play",
+                    href: "https://play.google.com/store/apps/details?id=com.triptea.app&hl=en_IN",
+                },
+            ],
+        },
+        content: `We're excited to share that **TripTea — AI Trip Planner** is now officially available on **iOS**! You can download [TripTea on the App Store](https://apps.apple.com/us/app/triptea-ai-trip-planner/id6850587519) today, joining our Android release of [TripTea on Google Play](https://play.google.com/store/apps/details?id=com.triptea.app&hl=en_IN).
+
+Planning a trip usually means juggling scattered browser tabs, restaurant lists, map pins, and confirmation emails. With TripTea now on both iPhone and Android, you can go from a rough travel idea to an organized itinerary in minutes—wherever you are.
+
+### What You Can Do with TripTea
+- **Plain-Language AI Trip Planning**: Describe your dream trip in everyday words—a weekend city break, a family beach vacation, or a multi-stop adventure—and let TripTea build a complete, day-by-day itinerary tailored to your preferences.
+- **All-in-One Travel Hub**: Keep your itinerary, booking confirmations, tickets, travel documents, and personal notes organized together instead of digging through emails.
+- **Personalized Suggestions & Maps**: Discover activities, dining spots, and local highlights suited to your travel style, with map views to see how your stops connect.
+- **Draft, Refine & Share**: Save trip drafts, tweak schedules with AI assistance as plans evolve, and share itineraries with friends and family so everyone stays on the same page.
+- **Offline-Friendly Access & Travel Tips**: Check essential trip details even without a reliable connection, alongside helpful destination insights.
+
+### Available Now on iOS and Android
+Whether you're mapping out your next getaway on iPhone or Android, TripTea is ready to download:
+- **iOS**: [TripTea on the App Store](https://apps.apple.com/us/app/triptea-ai-trip-planner/id6850587519)
+- **Android**: [TripTea on Google Play](https://play.google.com/store/apps/details?id=com.triptea.app&hl=en_IN)
+
+Give it a try for your next trip, and let us know what you'd love to see next!`
+    },
     // ─── Dec 19, 2026 ────────────────────────────────────────────────────────
     {
         slug: "agent-ready-web-tools-webmcp-llms-txt-and-zero-upload-architecture",

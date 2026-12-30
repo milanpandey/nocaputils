@@ -34,8 +34,36 @@ export async function generateMetadata({
 }
 
 function renderInlineMarkdown(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(
+    /(\[[^\]]+\]\((?:https?:\/\/[^\s)]+|\/[^\s)]+)\)|\*\*[^*]+\*\*|`[^`]+`)/g
+  );
   return parts.map((part, idx) => {
+    const linkMatch = part.match(
+      /^\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)$/
+    );
+    if (linkMatch) {
+      const [, label, href] = linkMatch;
+      const linkClassName =
+        "font-bold text-[var(--text-main)] underline decoration-2 underline-offset-4 hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-ink)]";
+      if (href.startsWith("http")) {
+        return (
+          <a
+            key={idx}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={linkClassName}
+          >
+            {label}
+          </a>
+        );
+      }
+      return (
+        <Link key={idx} href={href} className={linkClassName}>
+          {label}
+        </Link>
+      );
+    }
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
         <strong key={idx} className="font-bold text-[var(--text-main)]">
@@ -231,6 +259,51 @@ export default async function BlogPost({
           <div className="space-y-4 text-base">
             {renderContent(post.content)}
           </div>
+
+          {post.cta && post.cta.links.length > 0 && (
+            <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t-[3px] border-[var(--border-main)] pt-8 md:flex-row md:items-center">
+              <div>
+                <h2 className="text-xl font-black uppercase tracking-[-0.03em] text-[var(--text-main)]">
+                  {post.cta.heading}
+                </h2>
+                <p className="mt-1 text-sm text-[var(--text-soft)]">
+                  {post.cta.description}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {post.cta.links.map((ctaLink) => {
+                  const isExternal = ctaLink.href.startsWith("http");
+                  const buttonClassName = ctaLink.primary
+                    ? "neo-button inline-flex items-center gap-2 bg-[var(--color-accent)] px-6 py-3 text-sm font-extrabold text-[var(--color-accent-ink)] whitespace-nowrap"
+                    : "neo-button neo-button-theme inline-flex items-center gap-2 px-6 py-3 text-sm font-extrabold whitespace-nowrap";
+                  if (isExternal) {
+                    return (
+                      <a
+                        key={ctaLink.href}
+                        href={ctaLink.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonClassName}
+                      >
+                        <span>{ctaLink.label}</span>
+                        <ToolIcon name="ArrowUpRight" size={16} />
+                      </a>
+                    );
+                  }
+                  return (
+                    <Link
+                      key={ctaLink.href}
+                      href={ctaLink.href}
+                      className={buttonClassName}
+                    >
+                      <span>{ctaLink.label}</span>
+                      <ToolIcon name="ArrowUpRight" size={16} />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {post.toolPath && (
             <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t-[3px] border-[var(--border-main)] pt-8 md:flex-row md:items-center">
