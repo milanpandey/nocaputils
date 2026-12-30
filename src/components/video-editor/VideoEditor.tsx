@@ -6,10 +6,12 @@ import EditorToolbar, { type ToolId } from "./EditorToolbar";
 import VideoPreview, { type VideoPreviewHandle } from "./VideoPreview";
 import ToolPanel from "./ToolPanel";
 import TimelinePanel, {
+  clearPendingSeek,
   enrichClips,
-  getClipAtTime,
+  getPlaybackClipAtTime,
   seekMediaToTimelineTime,
   type Clip,
+  type EnrichedClip,
   type Selection,
   type TimelinePanelHandle,
 } from "./TimelinePanel";
@@ -27,32 +29,116 @@ import { formatTimeHundredths, formatTimeTenths } from "@/lib/formatters";
 import { triggerBlobDownload } from "@/lib/download";
 
 const MIN_CLIP_DURATION = 0.1;
+const MAX_WAVEFORM_FILE_BYTES = 150 * 1024 * 1024;
 
 function clamp(v: number, min: number, max: number) {
   return Math.min(Math.max(v, min), max);
 }
 
-async function buildAudioPeaks(file: File): Promise<number[]> {
-  try {
-    const ctx = new AudioContext();
-    const buf = await file.arrayBuffer();
-    const ab = await ctx.decodeAudioData(buf);
-    const raw = ab.getChannelData(0);
-    const samples = 240;
-    const block = Math.max(1, Math.floor(raw.length / samples));
-    const peaks = Array.from({ length: samples }, (_, i) => {
-      let peak = 0;
-      const start = i * block;
-      const end = Math.min(start + block, raw.length);
-      for (let j = start; j < end; j++) {
-        peak = Math.max(peak, Math.abs(raw[j] ?? 0));
-      }
-      return peak;
+function releaseThumbnails(thumbs: HTMLCanvasElement[]) {
+  for (const c of thumbs) {
+    c.width = 0;
+    c.height = 0;
+  }
+}
+
+function safePlay(
+  el: HTMLMediaElement,
+  pendingRef: { current: boolean },
+) {
+  if (!el.paused || pendingRef.current || el.seeking) return;
+  pendingRef.current = true;
+  void el
+    .play()
+    .catch(() => {})
+    .finally(() => {
+      pendingRef.current = false;
     });
-    await ctx.close();
-    return peaks;
+}
+
+function applyAudioProps(
+  el: HTMLMediaElement,
+  targetMuted: boolean,
+  targetVolume: number,
+) {
+  if (el.muted !== targetMuted) {
+    el.muted = targetMuted;
+  }
+  if (Math.abs(el.volume - targetVolume) > 0.001) {
+    el.volume = targetVolume;
+  }
+}
+
+function setRateIfChanged(el: HTMLMediaElement, targetRate: number) {
+  if (Math.abs(el.playbackRate - targetRate) > 0.002) {
+    el.playbackRate = targetRate;
+  }
+}
+
+function seekDirect(
+  el: HTMLMediaElement,
+  srcTime: number,
+  tolerance = 0.02,
+): boolean {
+  clearPendingSeek(el);
+  if (Math.abs(el.currentTime - srcTime) > tolerance) {
+    el.currentTime = srcTime;
+    return true;
+  }
+  return false;
+}
+
+function extractPeaks(ab: AudioBuffer): number[] {
+  const raw = ab.getChannelData(0);
+  const samples = 240;
+  const block = Math.max(1, Math.floor(raw.length / samples));
+  return Array.from({ length: samples }, (_, i) => {
+    let peak = 0;
+    const start = i * block;
+    const end = Math.min(start + block, raw.length);
+    for (let j = start; j < end; j++) {
+      const sample = Math.abs(raw[j] ?? 0);
+      if (sample > peak) peak = sample;
+    }
+    return peak;
+  });
+}
+
+async function buildAudioPeaks(file: File): Promise<number[]> {
+  if (file.size > MAX_WAVEFORM_FILE_BYTES) {
+    return [];
+  }
+
+  let buf: ArrayBuffer;
+  try {
+    buf = await file.arrayBuffer();
   } catch {
     return [];
+  }
+
+  // Prefer OfflineAudioContext so we never open a live OS audio hardware stream
+  // and decode at 8kHz mono (~12x less RAM than 48kHz stereo).
+  if (typeof OfflineAudioContext !== "undefined") {
+    try {
+      const offlineCtx = new OfflineAudioContext(1, 1, 8000);
+      const ab = await offlineCtx.decodeAudioData(buf.slice(0));
+      return extractPeaks(ab);
+    } catch {
+      // Fallback to live AudioContext below
+    }
+  }
+
+  let liveCtx: AudioContext | null = null;
+  try {
+    liveCtx = new AudioContext();
+    const ab = await liveCtx.decodeAudioData(buf);
+    return extractPeaks(ab);
+  } catch {
+    return [];
+  } finally {
+    if (liveCtx) {
+      await liveCtx.close().catch(() => {});
+    }
   }
 }
 
@@ -207,14 +293,20 @@ export default function VideoEditor() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const timecodeRef = useRef<HTMLSpanElement | null>(null);
   const clipIdRef = useRef(1);
   const rafRef = useRef<number | null>(null);
-  const playClockStart = useRef(0);
   const playTimelineStart = useRef(0);
   const currentTimeRef = useRef(0);
   const sliderCommitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const thumbAbortRef = useRef<AbortController | null>(null);
+  const thumbnailsRef = useRef<HTMLCanvasElement[]>([]);
   const prepTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audioPeaksReqIdRef = useRef(0);
+  const videoPlayPendingRef = useRef(false);
+  const audioPlayPendingRef = useRef(false);
+  const manualSeekSignalRef = useRef(0);
+  const isMountedRef = useRef(true);
   const { replaceUrl, revokeUrl } = useTrackedObjectUrls();
 
   /* ---- undo / redo ---- */
@@ -357,11 +449,18 @@ export default function VideoEditor() {
   }, [audioDuration, audioSegments, videoDuration, videoSegments]);
 
   const previewFilter = useMemo(() => {
-    const p = [
-      `brightness(${brightness}%)`,
-      `contrast(${contrast}%)`,
-      `saturate(${saturation}%)`,
-    ];
+    if (
+      brightness === 100 &&
+      contrast === 100 &&
+      saturation === 100 &&
+      filterPreset === "none"
+    ) {
+      return "none";
+    }
+    const p: string[] = [];
+    if (brightness !== 100) p.push(`brightness(${brightness}%)`);
+    if (contrast !== 100) p.push(`contrast(${contrast}%)`);
+    if (saturation !== 100) p.push(`saturate(${saturation}%)`);
     if (filterPreset === "grayscale") p.push("grayscale(100%)");
     if (filterPreset === "sepia") p.push("sepia(100%)");
     if (filterPreset === "vintage") {
@@ -376,14 +475,20 @@ export default function VideoEditor() {
     if (filterPreset === "dramatic") {
       p.push("contrast(135%)", "saturate(85%)", "brightness(96%)");
     }
-    return p.join(" ");
+    return p.length > 0 ? p.join(" ") : "none";
   }, [brightness, contrast, saturation, filterPreset]);
 
-  const canTrimStart = Boolean(
-    selectedClip &&
-      currentTime > selectedClip.timelineStart + MIN_CLIP_DURATION &&
-      currentTime < selectedClip.timelineEnd - MIN_CLIP_DURATION,
-  );
+  const [canTrimDuringPlay, setCanTrimDuringPlay] = useState(false);
+  const selectedClipRef = useRef<EnrichedClip | null>(null);
+  const canTrimDuringPlayRef = useRef(false);
+
+  const canTrimStart = isPlaying
+    ? canTrimDuringPlay
+    : Boolean(
+        selectedClip &&
+          currentTime > selectedClip.timelineStart + MIN_CLIP_DURATION &&
+          currentTime < selectedClip.timelineEnd - MIN_CLIP_DURATION,
+      );
   const canTrimEnd = canTrimStart;
 
   const clearPrepTimeout = useCallback(() => {
@@ -422,21 +527,57 @@ export default function VideoEditor() {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    previewRef.current?.getElement()?.pause();
-    audioRef.current?.pause();
+    const v = previewRef.current?.getElement();
+    const a = audioRef.current;
+    clearPendingSeek(v ?? null);
+    clearPendingSeek(a);
+    if (v) {
+      v.pause();
+      setRateIfChanged(v, playbackRateRef.current);
+    }
+    if (a) {
+      a.pause();
+      setRateIfChanged(a, playbackRateRef.current);
+    }
   }, []);
 
   const seekTo = useCallback(
     (t: number) => {
       const clamped = clamp(t, 0, totalDuration);
       currentTimeRef.current = clamped;
-      setCurrentTime(clamped);
       timelineRef.current?.setPlayheadTime(clamped);
       if (isPlaying) {
-        playClockStart.current = performance.now();
-        playTimelineStart.current = clamped;
+        if (timecodeRef.current) {
+          timecodeRef.current.textContent = formatTimeHundredths(clamped);
+        }
+        manualSeekSignalRef.current += 1;
+        const baseRate = playbackRateRef.current;
+        const v = previewRef.current?.getElement();
+        if (v) {
+          setRateIfChanged(v, baseRate);
+          const vClip = getPlaybackClipAtTime(videoSegRef.current, clamped);
+          if (vClip) {
+            const targetSrc = vClip.sourceStart + (clamped - vClip.timelineStart);
+            seekDirect(v, targetSrc, 0.02);
+          } else {
+            v.pause();
+          }
+        }
+        const a = audioRef.current;
+        if (a) {
+          setRateIfChanged(a, baseRate);
+          const aClip = getPlaybackClipAtTime(audioSegRef.current, clamped);
+          if (aClip && !mutedRef.current) {
+            const targetSrc = aClip.sourceStart + (clamped - aClip.timelineStart);
+            seekDirect(a, targetSrc, 0.02);
+          } else {
+            a.pause();
+          }
+        }
+        return;
       }
-      syncMedia(clamped, isPlaying ? 0.15 : 0.005);
+      setCurrentTime(clamped);
+      syncMedia(clamped, 0.005);
     },
     [isPlaying, syncMedia, totalDuration],
   );
@@ -449,6 +590,8 @@ export default function VideoEditor() {
       thumbAbortRef.current = null;
       prevAc?.abort();
 
+      releaseThumbnails(thumbnailsRef.current);
+      thumbnailsRef.current = [];
       setThumbnails([]);
       setZoom(1);
       setIsPreparingVideo(true);
@@ -472,11 +615,15 @@ export default function VideoEditor() {
 
   const handleAudioFile = useCallback(
     async (file: File) => {
+      const reqId = ++audioPeaksReqIdRef.current;
+      setAudioPeaks([]);
       setAudioFile(file);
       setAudioSrc(replaceUrl("audio", URL.createObjectURL(file)));
       setSelection(null);
       const peaks = await buildAudioPeaks(file);
-      setAudioPeaks(peaks);
+      if (audioPeaksReqIdRef.current === reqId && isMountedRef.current) {
+        setAudioPeaks(peaks);
+      }
     },
     [replaceUrl],
   );
@@ -510,7 +657,6 @@ export default function VideoEditor() {
     const startAt = currentTimeRef.current >= totalDuration - 0.05 ? 0 : currentTimeRef.current;
     currentTimeRef.current = startAt;
     setCurrentTime(startAt);
-    playClockStart.current = performance.now();
     playTimelineStart.current = startAt;
     setIsPlaying(true);
   }, [audioSrc, isPlaying, stopPlayback, totalDuration, videoSrc]);
@@ -661,6 +807,14 @@ export default function VideoEditor() {
 
   const clearAudio = useCallback(() => {
     stopPlayback();
+    audioPeaksReqIdRef.current += 1;
+    const el = audioRef.current;
+    clearPendingSeek(el);
+    if (el) {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    }
     setAudioDuration(0);
     setAudioClips([]);
     setAudioPeaks([]);
@@ -815,37 +969,275 @@ export default function VideoEditor() {
   keepOriginalAudioRef.current = keepOriginalAudio;
   fadeInRef.current = audioFadeIn;
   fadeOutRef.current = audioFadeOut;
+  thumbnailsRef.current = thumbnails;
+  selectedClipRef.current = selectedClip;
+  canTrimDuringPlayRef.current = canTrimDuringPlay;
 
   useEffect(() => {
     if (!isPlaying) return;
 
-    const cTime = playTimelineStart.current;
-    syncMedia(cTime, 0.005);
+    let cancelled = false;
+    let initTimer: ReturnType<typeof setTimeout> | null = null;
+    const cleanups: Array<() => void> = [];
 
-    const vid = previewRef.current?.getElement();
-    if (vid && getClipAtTime(videoSegRef.current, cTime)) void vid.play().catch(() => {});
-    if (audioRef.current && getClipAtTime(audioSegRef.current, cTime) && !mutedRef.current) {
-      void audioRef.current.play().catch(() => {});
+    const startAt = playTimelineStart.current;
+    const baseRateInit = playbackRateRef.current;
+    const startDur = totalDurationRef.current;
+    const startEnvGain = getAudioEnvelopeGain(
+      startAt,
+      startDur,
+      volumeRef.current,
+      mutedRef.current,
+      fadeInRef.current,
+      fadeOutRef.current,
+    );
+
+    const initVideo = previewRef.current?.getElement() ?? null;
+    const initAudio = audioRef.current;
+
+    clearPendingSeek(initVideo);
+    clearPendingSeek(initAudio);
+
+    const startVideoClip = getPlaybackClipAtTime(videoSegRef.current, startAt);
+    const startAudioClip = getPlaybackClipAtTime(audioSegRef.current, startAt);
+
+    if (initVideo) {
+      setRateIfChanged(initVideo, baseRateInit);
+      const hasCustom = Boolean(audioSrcRef.current && audioSegRef.current.length > 0);
+      const muteVideoAudio = mutedRef.current || (hasCustom && !keepOriginalAudioRef.current);
+      applyAudioProps(initVideo, muteVideoAudio, startEnvGain);
+      if (startVideoClip) {
+        seekDirect(
+          initVideo,
+          startVideoClip.sourceStart + (startAt - startVideoClip.timelineStart),
+          0.02,
+        );
+      } else {
+        initVideo.pause();
+      }
     }
 
-    let lastReactSync = performance.now();
+    if (initAudio) {
+      setRateIfChanged(initAudio, baseRateInit);
+      applyAudioProps(initAudio, mutedRef.current, startEnvGain);
+      if (startAudioClip && !mutedRef.current) {
+        seekDirect(
+          initAudio,
+          startAudioClip.sourceStart + (startAt - startAudioClip.timelineStart),
+          0.02,
+        );
+      } else {
+        initAudio.pause();
+      }
+    }
 
-    const tick = () => {
-      const now = performance.now();
-      const elapsed = (now - playClockStart.current) / 1000;
-      let next = playTimelineStart.current + elapsed * playbackRateRef.current;
+    const startSelClip = selectedClipRef.current;
+    const initialCanTrim = Boolean(
+      startSelClip &&
+        startAt > startSelClip.timelineStart + MIN_CLIP_DURATION &&
+        startAt < startSelClip.timelineEnd - MIN_CLIP_DURATION,
+    );
+    if (initialCanTrim !== canTrimDuringPlayRef.current) {
+      canTrimDuringPlayRef.current = initialCanTrim;
+      setCanTrimDuringPlay(initialCanTrim);
+    }
+
+    let lastTickNow = performance.now();
+    let lastTimecodeUpdate = 0;
+    let lastVideoClipId: number | null = startVideoClip?.id ?? null;
+    let lastAudioClipId: number | null = startAudioClip?.id ?? null;
+    let lastVideoHardSeekAt = 0;
+    let lastAudioHardSeekAt = 0;
+    let seenSeekSignal = manualSeekSignalRef.current;
+
+    const syncSlaveTrack = (
+      el: HTMLMediaElement,
+      clip: EnrichedClip | null,
+      isMaster: boolean,
+      allowed: boolean,
+      skipSlaveSyncWhileHidden: boolean,
+      next: number,
+      baseRate: number,
+      now: number,
+      pendingRef: { current: boolean },
+      lastClipId: number | null,
+      lastHardSeekAt: number,
+    ): { lastClipId: number | null; lastHardSeekAt: number } => {
+      if (!clip || !allowed) {
+        if (!el.paused) el.pause();
+        return { lastClipId: null, lastHardSeekAt };
+      }
+
+      if (isMaster) {
+        setRateIfChanged(el, baseRate);
+        if (el.paused && !el.ended) {
+          safePlay(el, pendingRef);
+        }
+        return { lastClipId: clip.id, lastHardSeekAt };
+      }
+
+      if (skipSlaveSyncWhileHidden) {
+        return { lastClipId: clip.id, lastHardSeekAt };
+      }
+
+      if (el.seeking) {
+        return { lastClipId, lastHardSeekAt };
+      }
+
+      const expectedSrc = clip.sourceStart + (next - clip.timelineStart);
+
+      if (lastClipId !== clip.id) {
+        if (Math.abs(el.currentTime - expectedSrc) > 0.06) {
+          setRateIfChanged(el, baseRate);
+          seekDirect(el, expectedSrc, 0.06);
+          return { lastClipId: clip.id, lastHardSeekAt: now };
+        }
+        setRateIfChanged(el, baseRate);
+        if (el.paused) safePlay(el, pendingRef);
+        return { lastClipId: clip.id, lastHardSeekAt };
+      }
+
+      if (el.paused) {
+        if (Math.abs(el.currentTime - expectedSrc) > 0.08 && now - lastHardSeekAt > 250) {
+          setRateIfChanged(el, baseRate);
+          seekDirect(el, expectedSrc, 0.08);
+          return { lastClipId: clip.id, lastHardSeekAt: now };
+        }
+        setRateIfChanged(el, baseRate);
+        safePlay(el, pendingRef);
+        return { lastClipId: clip.id, lastHardSeekAt };
+      }
+
+      const drift = expectedSrc - el.currentTime;
+      const absDrift = Math.abs(drift);
+
+      if (absDrift <= 0.05) {
+        // Tier 1: Deadband — keep nominal speed
+        setRateIfChanged(el, baseRate);
+      } else if (absDrift <= 0.4) {
+        // Tier 2: Soft playbackRate nudge for smooth catch-up without decoder seek stalls
+        const nudge = clamp(drift * 0.6, -0.08, 0.08);
+        setRateIfChanged(el, clamp(baseRate + nudge, 0.25, 2));
+      } else if (now - lastHardSeekAt >= 750) {
+        // Tier 3: Cooldown-gated hard seek for large drift (>400ms)
+        setRateIfChanged(el, baseRate);
+        seekDirect(el, expectedSrc, 0.05);
+        return { lastClipId: clip.id, lastHardSeekAt: now };
+      }
+
+      return { lastClipId: clip.id, lastHardSeekAt };
+    };
+
+    const tick = (now: number) => {
+      if (cancelled) return;
+
+      if (manualSeekSignalRef.current !== seenSeekSignal) {
+        seenSeekSignal = manualSeekSignalRef.current;
+        lastVideoClipId = null;
+        lastAudioClipId = null;
+        lastVideoHardSeekAt = 0;
+        lastAudioHardSeekAt = 0;
+        lastTickNow = now;
+      }
+
+      const dt = Math.min(Math.max((now - lastTickNow) / 1000, 0), 0.1);
+      lastTickNow = now;
+
+      const baseRate = playbackRateRef.current;
       const dur = totalDurationRef.current;
+      const cur = currentTimeRef.current;
+      const v = previewRef.current?.getElement() ?? null;
+      const a = audioRef.current;
+      const vClipCur = getPlaybackClipAtTime(videoSegRef.current, cur);
+      const aClipCur = getPlaybackClipAtTime(audioSegRef.current, cur);
 
-      if (next >= dur) {
+      const audioCanBeMaster = Boolean(
+        a &&
+          aClipCur &&
+          !mutedRef.current &&
+          !a.paused &&
+          !a.seeking &&
+          !a.ended &&
+          a.readyState >= 2,
+      );
+      const videoCanBeMaster = Boolean(
+        v &&
+          vClipCur &&
+          !v.paused &&
+          !v.seeking &&
+          !v.ended &&
+          v.readyState >= 2,
+      );
+
+      let master: "audio" | "video" | "wall" = "wall";
+      let next = cur;
+
+      if (audioCanBeMaster && a && aClipCur) {
+        master = "audio";
+        if (a.currentTime >= aClipCur.sourceEnd - 0.015) {
+          next = aClipCur.timelineEnd;
+        } else {
+          next = aClipCur.timelineStart + (a.currentTime - aClipCur.sourceStart);
+        }
+      } else if (videoCanBeMaster && v && vClipCur) {
+        master = "video";
+        if (v.currentTime >= vClipCur.sourceEnd - 0.015) {
+          next = vClipCur.timelineEnd;
+        } else {
+          next = vClipCur.timelineStart + (v.currentTime - vClipCur.sourceStart);
+        }
+      } else if (a && aClipCur && !mutedRef.current && a.ended) {
+        next = aClipCur.timelineEnd;
+      } else if (v && vClipCur && v.ended) {
+        next = vClipCur.timelineEnd;
+      } else {
+        const isWaitingForMedia = Boolean(
+          (a &&
+            aClipCur &&
+            !mutedRef.current &&
+            (a.seeking || a.readyState < 3 || audioPlayPendingRef.current)) ||
+            (v &&
+              vClipCur &&
+              (v.seeking || v.readyState < 3 || videoPlayPendingRef.current)),
+        );
+        if (!isWaitingForMedia) {
+          next = cur + dt * baseRate;
+        }
+      }
+
+      next = clamp(next, 0, dur);
+
+      if (next >= dur - 0.01) {
         if (isLoopingRef.current) {
-          playClockStart.current = now;
-          playTimelineStart.current = 0;
           next = 0;
-          syncMedia(0, 0.005);
+          currentTimeRef.current = 0;
+          lastVideoClipId = null;
+          lastAudioClipId = null;
+          lastVideoHardSeekAt = 0;
+          lastAudioHardSeekAt = 0;
+          if (v) {
+            setRateIfChanged(v, baseRate);
+            const vLoopClip = getPlaybackClipAtTime(videoSegRef.current, 0);
+            if (vLoopClip) {
+              seekDirect(v, vLoopClip.sourceStart, 0.02);
+              safePlay(v, videoPlayPendingRef);
+            }
+          }
+          if (a) {
+            setRateIfChanged(a, baseRate);
+            const aLoopClip = getPlaybackClipAtTime(audioSegRef.current, 0);
+            if (aLoopClip && !mutedRef.current) {
+              seekDirect(a, aLoopClip.sourceStart, 0.02);
+              safePlay(a, audioPlayPendingRef);
+            }
+          }
         } else {
           currentTimeRef.current = dur;
-          setCurrentTime(dur);
           timelineRef.current?.setPlayheadTime(dur);
+          if (timecodeRef.current) {
+            timecodeRef.current.textContent = formatTimeHundredths(dur);
+          }
+          setCurrentTime(dur);
           stopPlayback();
           return;
         }
@@ -853,9 +1245,22 @@ export default function VideoEditor() {
 
       currentTimeRef.current = next;
       timelineRef.current?.setPlayheadTime(next);
-      if (now - lastReactSync >= 50) {
-        lastReactSync = now;
-        setCurrentTime(next);
+      if (now - lastTimecodeUpdate >= 66) {
+        lastTimecodeUpdate = now;
+        if (timecodeRef.current) {
+          timecodeRef.current.textContent = formatTimeHundredths(next);
+        }
+      }
+
+      const selClip = selectedClipRef.current;
+      const nextCanTrim = Boolean(
+        selClip &&
+          next > selClip.timelineStart + MIN_CLIP_DURATION &&
+          next < selClip.timelineEnd - MIN_CLIP_DURATION,
+      );
+      if (nextCanTrim !== canTrimDuringPlayRef.current) {
+        canTrimDuringPlayRef.current = nextCanTrim;
+        setCanTrimDuringPlay(nextCanTrim);
       }
 
       const envGain = getAudioEnvelopeGain(
@@ -867,49 +1272,131 @@ export default function VideoEditor() {
         fadeOutRef.current,
       );
 
-      // Sync video + original audio gain
-      const v = previewRef.current?.getElement();
+      const vClipNext = getPlaybackClipAtTime(videoSegRef.current, next);
+      const aClipNext = getPlaybackClipAtTime(audioSegRef.current, next);
+
       if (v) {
         const hasCustom = Boolean(audioSrcRef.current && audioSegRef.current.length > 0);
         const muteVideoAudio = mutedRef.current || (hasCustom && !keepOriginalAudioRef.current);
-        v.muted = muteVideoAudio;
-        v.volume = envGain;
-
-        const didSeek = seekMediaToTimelineTime(v, videoSegRef.current, next, 0.15);
-        if (getClipAtTime(videoSegRef.current, next)) {
-          if (v.paused || didSeek) void v.play().catch(() => {});
-        } else {
-          v.pause();
-        }
+        applyAudioProps(v, muteVideoAudio, envGain);
+        const res = syncSlaveTrack(
+          v,
+          vClipNext,
+          master === "video",
+          true,
+          document.hidden,
+          next,
+          baseRate,
+          now,
+          videoPlayPendingRef,
+          lastVideoClipId,
+          lastVideoHardSeekAt,
+        );
+        lastVideoClipId = res.lastClipId;
+        lastVideoHardSeekAt = res.lastHardSeekAt;
       }
 
-      // Sync custom audio + gain
-      const a = audioRef.current;
       if (a) {
-        a.muted = mutedRef.current;
-        a.volume = envGain;
-        const didSeekA = seekMediaToTimelineTime(a, audioSegRef.current, next, 0.15);
-        if (getClipAtTime(audioSegRef.current, next) && !mutedRef.current) {
-          if (a.paused || didSeekA) void a.play().catch(() => {});
-        } else {
-          a.pause();
-        }
+        applyAudioProps(a, mutedRef.current, envGain);
+        const res = syncSlaveTrack(
+          a,
+          aClipNext,
+          master === "audio",
+          !mutedRef.current,
+          false,
+          next,
+          baseRate,
+          now,
+          audioPlayPendingRef,
+          lastAudioClipId,
+          lastAudioHardSeekAt,
+        );
+        lastAudioClipId = res.lastClipId;
+        lastAudioHardSeekAt = res.lastHardSeekAt;
       }
 
       rafRef.current = requestAnimationFrame(tick);
     };
 
-    const preview = previewRef.current;
-    const audio = audioRef.current;
-    rafRef.current = requestAnimationFrame(tick);
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        lastTickNow = performance.now();
+        lastVideoHardSeekAt = 0;
+        lastAudioHardSeekAt = 0;
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    let started = false;
+    const beginPlayback = () => {
+      if (cancelled || started) return;
+      started = true;
+      if (initTimer) {
+        clearTimeout(initTimer);
+        initTimer = null;
+      }
+      const vNow = previewRef.current?.getElement() ?? null;
+      const aNow = audioRef.current;
+      if (vNow && getPlaybackClipAtTime(videoSegRef.current, currentTimeRef.current)) {
+        safePlay(vNow, videoPlayPendingRef);
+      }
+      if (
+        aNow &&
+        getPlaybackClipAtTime(audioSegRef.current, currentTimeRef.current) &&
+        !mutedRef.current
+      ) {
+        safePlay(aNow, audioPlayPendingRef);
+      }
+      lastTickNow = performance.now();
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    const waitingEls: HTMLMediaElement[] = [];
+    if (initVideo && startVideoClip && initVideo.seeking) waitingEls.push(initVideo);
+    if (initAudio && startAudioClip && !mutedRef.current && initAudio.seeking) {
+      waitingEls.push(initAudio);
+    }
+
+    if (waitingEls.length === 0) {
+      beginPlayback();
+    } else {
+      let remaining = waitingEls.length;
+      for (const el of waitingEls) {
+        const onSeeked = () => {
+          remaining -= 1;
+          if (remaining <= 0) beginPlayback();
+        };
+        el.addEventListener("seeked", onSeeked, { once: true });
+        cleanups.push(() => el.removeEventListener("seeked", onSeeked));
+      }
+      initTimer = setTimeout(beginPlayback, 350);
+    }
 
     return () => {
+      cancelled = true;
+      if (initTimer) {
+        clearTimeout(initTimer);
+        initTimer = null;
+      }
+      for (const fn of cleanups) fn();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
-      preview?.getElement()?.pause();
-      audio?.pause();
+      clearPendingSeek(initVideo);
+      clearPendingSeek(initAudio);
+      if (initVideo) {
+        setRateIfChanged(initVideo, playbackRateRef.current);
+        initVideo.pause();
+      }
+      if (initAudio) {
+        setRateIfChanged(initAudio, playbackRateRef.current);
+        initAudio.pause();
+      }
+      if (isMountedRef.current) {
+        setCurrentTime(currentTimeRef.current);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying]);
@@ -946,11 +1433,19 @@ export default function VideoEditor() {
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  // Clean up thumbnail abort controller & preparation timer on unmount
+  // Clean up thumbnail abort controller, canvases, pending seeks & preparation timer on unmount
   useEffect(() => {
+    isMountedRef.current = true;
+    const preview = previewRef.current;
+    const audio = audioRef.current;
     return () => {
+      isMountedRef.current = false;
       clearPrepTimeout();
       thumbAbortRef.current?.abort();
+      releaseThumbnails(thumbnailsRef.current);
+      thumbnailsRef.current = [];
+      clearPendingSeek(preview?.getElement() ?? null);
+      clearPendingSeek(audio);
     };
   }, [clearPrepTimeout]);
 
@@ -1096,7 +1591,11 @@ export default function VideoEditor() {
       })
         .then((frames) => {
           if (thumbAbortRef.current === ac && frames.length > 0) {
+            releaseThumbnails(thumbnailsRef.current);
+            thumbnailsRef.current = frames;
             setThumbnails(frames);
+          } else if (frames.length > 0) {
+            releaseThumbnails(frames);
           }
         })
         .finally(() => {
@@ -1124,6 +1623,15 @@ export default function VideoEditor() {
   const handleTextPositionChange = useCallback((x: number, y: number) => {
     setTextX(x);
     setTextY(y);
+  }, []);
+
+  const handleTimelineTimeChange = useCallback((t: number) => {
+    currentTimeRef.current = t;
+    setCurrentTime(t);
+  }, []);
+
+  const handleUploadAudioClick = useCallback(() => {
+    audioInputRef.current?.click();
   }, []);
 
   /* ---- selected clip info for ToolPanel ---- */
@@ -1440,7 +1948,7 @@ export default function VideoEditor() {
               {/* Right: Timecode & Snapshot */}
               <div className="flex items-center gap-2">
                 <span className="border-2 border-[var(--border-main)] bg-[var(--bg-panel-muted)] px-2.5 py-1 font-mono text-xs font-black text-[var(--text-main)]">
-                  {formatTimeHundredths(currentTime)} / {formatTimeHundredths(totalDuration)}
+                  <span ref={timecodeRef}>{formatTimeHundredths(currentTime)}</span> / {formatTimeHundredths(totalDuration)}
                 </span>
                 <button
                   type="button"
@@ -1542,18 +2050,15 @@ export default function VideoEditor() {
         canTrimEnd={canTrimEnd}
         thumbnails={thumbnails}
         onZoomChange={setZoom}
-        onTimeChange={(t) => {
-          currentTimeRef.current = t;
-          setCurrentTime(t);
-        }}
+        onTimeChange={handleTimelineTimeChange}
         onSelectionChange={setSelection}
-        onVideoClipsUpdate={(fn) => setVideoClips(fn)}
-        onAudioClipsUpdate={(fn) => setAudioClips(fn)}
+        onVideoClipsUpdate={setVideoClips}
+        onAudioClipsUpdate={setAudioClips}
         onSplit={splitSelected}
         onTrimStartToPlayhead={trimStartToPlayhead}
         onTrimEndToPlayhead={trimEndToPlayhead}
         onDelete={deleteSelected}
-        onUploadAudio={() => audioInputRef.current?.click()}
+        onUploadAudio={handleUploadAudioClick}
         onClearAudio={clearAudio}
         onStopPlayback={stopPlayback}
         onDragStart={handleDragSnapshotStart}
@@ -1567,6 +2072,7 @@ export default function VideoEditor() {
         <audio
           ref={audioRef}
           src={audioSrc}
+          preload="auto"
           className="hidden"
           onLoadedMetadata={onAudioLoaded}
         />

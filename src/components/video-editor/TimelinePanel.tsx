@@ -47,7 +47,17 @@ const TICK_STEPS = [0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
 
 /* ---------- coalesced media seek state (prevents decoder flooding) ---------- */
 const pendingSeekMap = new WeakMap<HTMLMediaElement, number>();
-const attachedSeekListeners = new WeakSet<HTMLMediaElement>();
+const seekListenerMap = new WeakMap<HTMLMediaElement, () => void>();
+
+export function clearPendingSeek(el: HTMLMediaElement | null) {
+  if (!el) return;
+  pendingSeekMap.delete(el);
+  const listener = seekListenerMap.get(el);
+  if (listener) {
+    el.removeEventListener("seeked", listener);
+    seekListenerMap.delete(el);
+  }
+}
 
 /* ---------- helpers (exported for use by parent) ---------- */
 export function enrichClips(clips: Clip[]): EnrichedClip[] {
@@ -61,6 +71,15 @@ export function enrichClips(clips: Clip[]): EnrichedClip[] {
 
 export function getClipAtTime(clips: EnrichedClip[], time: number) {
   return clips.find((c) => time >= c.timelineStart && time <= c.timelineEnd) ?? null;
+}
+
+export function getPlaybackClipAtTime(
+  clips: EnrichedClip[],
+  time: number,
+): EnrichedClip | null {
+  return (
+    clips.find((c) => time >= c.timelineStart && time < c.timelineEnd - 1e-4) ?? null
+  );
 }
 
 export function seekMediaToTimelineTime(
@@ -83,8 +102,7 @@ export function seekMediaToTimelineTime(
   // Coalesce overlapping seeks while the decoder is already busy
   if (el.seeking) {
     pendingSeekMap.set(el, src);
-    if (!attachedSeekListeners.has(el)) {
-      attachedSeekListeners.add(el);
+    if (!seekListenerMap.has(el)) {
       const flushSeek = () => {
         const queued = pendingSeekMap.get(el);
         pendingSeekMap.delete(el);
@@ -92,9 +110,10 @@ export function seekMediaToTimelineTime(
           el.currentTime = queued;
         } else {
           el.removeEventListener("seeked", flushSeek);
-          attachedSeekListeners.delete(el);
+          seekListenerMap.delete(el);
         }
       };
+      seekListenerMap.set(el, flushSeek);
       el.addEventListener("seeked", flushSeek);
     }
     return true;
@@ -244,6 +263,8 @@ const TimelinePanel = memo(
     ref,
   ) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const staticCanvasRef = useRef<HTMLCanvasElement | null>(null);
+    const staticDirtyRef = useRef(true);
     const shellRef = useRef<HTMLDivElement | null>(null);
     const interactionRef = useRef<TimelineInteraction | null>(null);
     const playheadTimeRef = useRef(currentTime);
@@ -280,20 +301,34 @@ const TimelinePanel = memo(
       isDark: false,
     });
 
-    /* ---- draw (viewport-sized canvas: never exceeds containerWidth) ---- */
-    const draw = useCallback(() => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
+    /* ---- static layer cached on offscreen canvas ---- */
+    const renderStaticLayer = useCallback(() => {
       const vw = viewportWidth;
       const h = TIMELINE_HEIGHT;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let staticCanvas = staticCanvasRef.current;
+      if (!staticCanvas) {
+        staticCanvas = document.createElement("canvas");
+        staticCanvasRef.current = staticCanvas;
+      }
+
+      const targetW = Math.floor(vw * dpr);
+      const targetH = Math.floor(h * dpr);
+      if (staticCanvas.width !== targetW || staticCanvas.height !== targetH) {
+        staticCanvas.width = targetW;
+        staticCanvas.height = targetH;
+      }
+
+      const ctx = staticCanvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
       const scrollLeft = shellRef.current?.scrollLeft ?? 0;
       const { innerStart, innerWidth } = layout;
       const ppSec = innerWidth / Math.max(totalDuration, 0.01);
-      const { bgMuted, textSoft, textMain, accent, isDark } = themeColorsRef.current;
-      const activeTime = playheadTimeRef.current;
+      const { bgMuted, textSoft, isDark } = themeColorsRef.current;
 
       ctx.clearRect(0, 0, vw, h);
 
@@ -398,28 +433,29 @@ const TimelinePanel = memo(
           ctx.fillRect(cx, y, HANDLE_WIDTH, TRACK_HEIGHT);
           ctx.fillRect(cx + cw - HANDLE_WIDTH, y, HANDLE_WIDTH, TRACK_HEIGHT);
 
-          // Sliced audio waveform matching [sourceStart, sourceEnd]
+          // Sliced audio waveform matching [sourceStart, sourceEnd] (zero-allocation loop)
           if (track === "audio" && audioPeaks.length > 0) {
             const safeAudioDur = Math.max(audioDuration, 0.01);
             const startRatio = clamp(clip.sourceStart / safeAudioDur, 0, 1);
             const endRatio = clamp(clip.sourceEnd / safeAudioDur, startRatio, 1);
             const startIdx = Math.floor(startRatio * (audioPeaks.length - 1));
-            const endIdx = Math.max(
-              startIdx + 1,
-              Math.ceil(endRatio * (audioPeaks.length - 1)),
+            const endIdx = Math.min(
+              audioPeaks.length - 1,
+              Math.max(startIdx + 1, Math.ceil(endRatio * (audioPeaks.length - 1))),
             );
-            const slice = audioPeaks.slice(startIdx, endIdx + 1);
-            if (slice.length > 0) {
+            const count = endIdx - startIdx + 1;
+            if (count > 0) {
               ctx.strokeStyle = "rgba(0,0,0,0.55)";
               ctx.lineWidth = 1;
               ctx.beginPath();
               const mid = y + TRACK_HEIGHT / 2;
               const innerLeft = cx + HANDLE_WIDTH;
               const innerW = Math.max(cw - HANDLE_WIDTH * 2, 1);
-              for (let i = 0; i < slice.length; i++) {
-                const wx = innerLeft + (i / Math.max(slice.length - 1, 1)) * innerW;
+              const denom = Math.max(count - 1, 1);
+              for (let idx = startIdx; idx <= endIdx; idx++) {
+                const wx = innerLeft + ((idx - startIdx) / denom) * innerW;
                 if (wx < innerStart - 2 || wx > vw + 2) continue;
-                const a = (slice[i] ?? 0) * (TRACK_HEIGHT / 2 - 3);
+                const a = (audioPeaks[idx] ?? 0) * (TRACK_HEIGHT / 2 - 3);
                 ctx.moveTo(wx, mid - a);
                 ctx.lineTo(wx, mid + a);
               }
@@ -495,6 +531,46 @@ const TimelinePanel = memo(
       ctx.fillText("VIDEO", TIMELINE_INSET, VIDEO_TRACK_Y + 19);
       ctx.fillText("AUDIO", TIMELINE_INSET, AUDIO_TRACK_Y + 19);
 
+      staticDirtyRef.current = false;
+    }, [
+      audioDuration,
+      audioPeaks,
+      audioSegments,
+      layout,
+      selection,
+      thumbnails,
+      totalDuration,
+      videoDuration,
+      videoSegments,
+      videoTrackEnd,
+      viewportWidth,
+    ]);
+
+    /* ---- draw (viewport-sized canvas: blit cached static layer + playhead) ---- */
+    const draw = useCallback(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const vw = viewportWidth;
+      const h = TIMELINE_HEIGHT;
+
+      if (staticDirtyRef.current || !staticCanvasRef.current) {
+        renderStaticLayer();
+      }
+
+      ctx.clearRect(0, 0, vw, h);
+      if (staticCanvasRef.current) {
+        ctx.drawImage(staticCanvasRef.current, 0, 0, vw, h);
+      }
+
+      const scrollLeft = shellRef.current?.scrollLeft ?? 0;
+      const { innerStart, innerWidth } = layout;
+      const ppSec = innerWidth / Math.max(totalDuration, 0.01);
+      const { textMain, accent, isDark } = themeColorsRef.current;
+      const activeTime = playheadTimeRef.current;
+
       // Playhead (visible inside canvas viewport)
       const px = innerStart + activeTime * ppSec - scrollLeft;
       if (px >= innerStart - 2 && px <= vw + 2) {
@@ -520,19 +596,12 @@ const TimelinePanel = memo(
         ctx.fillStyle = isDark ? "#000000" : "#ffffff";
         ctx.fillText(timeText, badgeX, 10);
       }
-    }, [
-      audioDuration,
-      audioPeaks,
-      audioSegments,
-      layout,
-      selection,
-      thumbnails,
-      totalDuration,
-      videoDuration,
-      videoSegments,
-      videoTrackEnd,
-      viewportWidth,
-    ]);
+    }, [layout, renderStaticLayer, totalDuration, viewportWidth]);
+
+    useEffect(() => {
+      staticDirtyRef.current = true;
+      draw();
+    }, [renderStaticLayer, draw]);
 
     const scheduleDraw = useCallback(() => {
       if (drawRafRef.current !== null) return;
@@ -548,6 +617,11 @@ const TimelinePanel = memo(
           cancelAnimationFrame(drawRafRef.current);
           drawRafRef.current = null;
         }
+        if (staticCanvasRef.current) {
+          staticCanvasRef.current.width = 0;
+          staticCanvasRef.current.height = 0;
+          staticCanvasRef.current = null;
+        }
       };
     }, []);
 
@@ -562,6 +636,7 @@ const TimelinePanel = memo(
           accent: style.getPropertyValue("--accent").trim() || "#f2ef13",
           isDark: root.classList.contains("dark"),
         };
+        staticDirtyRef.current = true;
         draw();
       };
       syncColors();
@@ -587,6 +662,7 @@ const TimelinePanel = memo(
 
       if (zoom <= 1) {
         shell.scrollLeft = 0;
+        staticDirtyRef.current = true;
         draw();
         return;
       }
@@ -605,6 +681,7 @@ const TimelinePanel = memo(
         layout.innerStart + frac * layout.innerWidth - anchorX,
       );
       shell.scrollLeft = nextScrollLeft;
+      staticDirtyRef.current = true;
       draw();
     }, [containerWidth, draw, layout.innerStart, layout.innerWidth, totalDuration, viewportWidth, zoom]);
 
@@ -618,10 +695,14 @@ const TimelinePanel = memo(
             const ppSec = layout.innerWidth / Math.max(totalDuration, 0.01);
             const virtualPx = layout.innerStart + t * ppSec;
             const canvasPx = virtualPx - shell.scrollLeft;
+            const prevScrollLeft = shell.scrollLeft;
             if (canvasPx > viewportWidth - 36) {
               shell.scrollLeft = Math.max(0, virtualPx - layout.innerStart - (viewportWidth - layout.innerStart) * 0.25);
             } else if (canvasPx < layout.innerStart + 16 && shell.scrollLeft > 0) {
               shell.scrollLeft = Math.max(0, virtualPx - layout.innerStart - 40);
+            }
+            if (shell.scrollLeft !== prevScrollLeft) {
+              staticDirtyRef.current = true;
             }
           }
           draw();
@@ -643,6 +724,7 @@ const TimelinePanel = memo(
       if (ctx) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
+      staticDirtyRef.current = true;
       draw();
     }, [viewportWidth, draw]);
 
@@ -654,7 +736,10 @@ const TimelinePanel = memo(
       ro.observe(el);
       onContainerResize(el.clientWidth);
 
-      const onScroll = () => scheduleDraw();
+      const onScroll = () => {
+        staticDirtyRef.current = true;
+        scheduleDraw();
+      };
       const onWheel = (e: WheelEvent) => {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();

@@ -211,13 +211,14 @@ const VideoPreview = memo(
             src={src}
             className={`absolute left-1/2 top-1/2 ${fitClass}`}
             style={{
-              filter,
+              filter: filter && filter !== "none" ? filter : undefined,
               transform: transformStr,
               width: isRotated90 && containerSize.h ? `${containerSize.h}px` : "100%",
               height: isRotated90 && containerSize.w ? `${containerSize.w}px` : "100%",
             }}
             controls={false}
             playsInline
+            preload="auto"
             onLoadedMetadata={(e) => {
               const vid = e.currentTarget;
               onLoadedMetadata({

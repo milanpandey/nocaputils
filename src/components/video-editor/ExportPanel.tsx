@@ -184,6 +184,24 @@ const ExportPanel = memo(function ExportPanel({
   const ffmpegRef = useRef<FFmpeg | null>(null);
   const { replaceUrl, revokeUrl } = useTrackedObjectUrls();
 
+  const terminateFFmpeg = useCallback(() => {
+    const instance = ffmpegRef.current;
+    ffmpegRef.current = null;
+    if (instance) {
+      try {
+        instance.terminate();
+      } catch {
+        // Ignore termination errors on stale workers
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      terminateFFmpeg();
+    };
+  }, [terminateFFmpeg]);
+
   const cleanup = useCallback(() => {
     revokeUrl("export");
     setDownloadUrl("");
@@ -552,7 +570,11 @@ const ExportPanel = memo(function ExportPanel({
         const data = await ffmpeg.readFile("output.gif");
         const uint8 =
           data instanceof Uint8Array ? data : new TextEncoder().encode(data as string);
-        const blob = new Blob([new Uint8Array(uint8)], { type: "image/gif" });
+        const blobPart: Uint8Array<ArrayBuffer> =
+          uint8.buffer instanceof ArrayBuffer
+            ? (uint8 as Uint8Array<ArrayBuffer>)
+            : new Uint8Array(uint8);
+        const blob = new Blob([blobPart], { type: "image/gif" });
         setDownloadUrl(replaceUrl("export", URL.createObjectURL(blob)));
         setState("done");
         return;
@@ -704,7 +726,11 @@ const ExportPanel = memo(function ExportPanel({
       const data = await ffmpeg.readFile("output.mp4");
       const uint8 =
         data instanceof Uint8Array ? data : new TextEncoder().encode(data as string);
-      const blob = new Blob([new Uint8Array(uint8)], { type: "video/mp4" });
+      const blobPart: Uint8Array<ArrayBuffer> =
+        uint8.buffer instanceof ArrayBuffer
+          ? (uint8 as Uint8Array<ArrayBuffer>)
+          : new Uint8Array(uint8);
+      const blob = new Blob([blobPart], { type: "video/mp4" });
       setDownloadUrl(replaceUrl("export", URL.createObjectURL(blob)));
       setState("done");
     } catch (err) {
@@ -721,6 +747,7 @@ const ExportPanel = memo(function ExportPanel({
         }
       }
       await cleanupFFmpegFiles(ffmpeg, tempFiles);
+      terminateFFmpeg();
     }
   }, [
     videoSrc,
@@ -757,6 +784,7 @@ const ExportPanel = memo(function ExportPanel({
     hasNonZeroStart,
     cleanup,
     replaceUrl,
+    terminateFFmpeg,
   ]);
 
   const activeBadges: string[] = [];
